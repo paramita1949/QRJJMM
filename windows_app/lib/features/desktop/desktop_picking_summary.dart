@@ -90,14 +90,12 @@ class _DesktopPickingSummaryState extends State<DesktopPickingSummary> {
     }
   }
 
-  static String _boardQuantity(DesktopPickingRow row,
-      {required bool showLayers}) {
+  static String _boardQuantity(DesktopPickingRow row) {
     if (row.boxesPerBoard <= 0) return '—';
     final boards = row.boxes ~/ row.boxesPerBoard;
     final remainder = row.boxes % row.boxesPerBoard;
     if (boards > 0 && remainder == 0) return '$boards板';
-    final loose = BoardCalculator.formatLoose(
-        boxes: remainder, boxesPerLayer: showLayers ? row.boxesPerLayer : null);
+    final loose = BoardCalculator.formatLoose(boxes: remainder);
     return boards == 0 ? loose : '$boards板 · $loose';
   }
 
@@ -132,7 +130,7 @@ class _DesktopPickingSummaryState extends State<DesktopPickingSummary> {
           rows.map((r) => r.productName),
           rows.map((r) => r.actualBatch),
           rows.map((r) => r.dateBatch),
-          rows.map((r) => _boardQuantity(r, showLayers: showLayers(r))),
+          rows.map(_boardQuantity),
           rows.map((r) => '${r.boxes} 箱'),
           rows.expand((r) => [
                 '实际余量 ${r.boxesPerBoard > 0 && r.actualInventoryBoxes >= 0 ? BoardCalculator.format(boxes: r.actualInventoryBoxes, boxesPerBoard: r.boxesPerBoard, boxesPerLayer: r.boxesPerLayer) : '${r.actualInventoryBoxes}箱'}',
@@ -241,10 +239,7 @@ class _DesktopPickingSummaryState extends State<DesktopPickingSummary> {
                                                   4,
                                                   r.boxesPerBoard > 0
                                                       ? text(
-                                                          _boardQuantity(r,
-                                                              showLayers:
-                                                                  showLayers(
-                                                                      r)),
+                                                          _boardQuantity(r),
                                                           color: r.boxes <
                                                                   r
                                                                       .boxesPerBoard
