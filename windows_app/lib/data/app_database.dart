@@ -244,18 +244,13 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(batches, batches.locationImages);
           }
           if (from < 29) {
-            if (!await _hasColumn('products', 'boxes_per_layer')) {
-              await m.addColumn(products, products.boxesPerLayer);
-            }
-            if (!await _hasColumn('batches', 'boxes_per_layer')) {
-              await m.addColumn(batches, batches.boxesPerLayer);
-            }
-            if (!await _hasColumn('stocktake_items', 'boxes_per_layer')) {
-              await m.addColumn(stocktakeItems, stocktakeItems.boxesPerLayer);
-            }
+            await _ensureLayerColumns(m);
           }
         },
         beforeOpen: (details) async {
+          // Restored databases can already report schema 29 without its layer
+          // columns. Repair the actual schema before exposing query streams.
+          await transaction(() => _ensureLayerColumns(createMigrator()));
           await customStatement('''
             CREATE TABLE IF NOT EXISTS stocktake_item_floor_stats (
               item_id INTEGER PRIMARY KEY,
@@ -265,6 +260,18 @@ class AppDatabase extends _$AppDatabase {
           ''');
         },
       );
+
+  Future<void> _ensureLayerColumns(Migrator m) async {
+    if (!await _hasColumn('products', 'boxes_per_layer')) {
+      await m.addColumn(products, products.boxesPerLayer);
+    }
+    if (!await _hasColumn('batches', 'boxes_per_layer')) {
+      await m.addColumn(batches, batches.boxesPerLayer);
+    }
+    if (!await _hasColumn('stocktake_items', 'boxes_per_layer')) {
+      await m.addColumn(stocktakeItems, stocktakeItems.boxesPerLayer);
+    }
+  }
 
   Future<bool> _hasColumn(String table, String column) async {
     final rows = await customSelect('PRAGMA table_info($table);').get();
