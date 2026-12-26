@@ -4,9 +4,12 @@ import base64
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
 REPO = 'Booyong/JIEMEI'
+BRANCH = 'main'
+CHANNEL_PATH = 'contents/windows-update.json'
 
 
 def channel(releases):
@@ -41,6 +44,27 @@ def api(path, payload=None):
     return json.loads(process.stdout)
 
 
+def verify_written_channel(write_result, body):
+    commit = write_result.get('commit')
+    revision = commit.get('sha') if isinstance(commit, dict) else None
+    if not isinstance(revision, str) or not re.fullmatch(r'[a-fA-F0-9]{40}', revision):
+        raise ValueError('GitHub channel write did not return a valid commit SHA')
+    # A branch URL can briefly return the previous contents after a PUT.
+    # Read the immutable revision produced by this write, not that moving ref.
+    for wait in (0, 1, 2, 4):
+        if wait:
+            time.sleep(wait)
+        try:
+            reopened = api(CHANNEL_PATH + '?ref=' + revision)
+        except RuntimeError:
+            if wait == 4:
+                raise
+        else:
+            if base64.b64decode(reopened['content']) != body:
+                raise ValueError('Published channel did not match source at ' + revision)
+            return revision
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--out', required=True)
@@ -54,9 +78,10 @@ def main():
     data = channel(releases)
     body = (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode()
     Path(args.out).write_bytes(body)
-    path = 'contents/windows-update.json'
-    current = subprocess.run(['gh', 'api', 'repos/' + REPO + '/' + path], capture_output=True)
-    payload = {'message': 'Update Windows release channel', 'content': base64.b64encode(body).decode(), 'branch': 'main'}
+    current = subprocess.run(
+        ['gh', 'api', 'repos/' + REPO + '/' + CHANNEL_PATH + '?ref=' + BRANCH],
+        capture_output=True)
+    payload = {'message': 'Update Windows release channel', 'content': base64.b64encode(body).decode(), 'branch': BRANCH}
     if current.returncode == 0:
         existing = json.loads(current.stdout)
         if base64.b64decode(existing['content']) == body:
@@ -65,10 +90,8 @@ def main():
         payload['sha'] = existing['sha']
     elif b'404' not in current.stderr:
         raise RuntimeError('Cannot inspect existing Windows channel')
-    api(path, payload)
-    reopened = api(path)
-    if base64.b64decode(reopened['content']) != body:
-        raise ValueError('Published channel did not match source')
+    revision = verify_written_channel(api(CHANNEL_PATH, payload), body)
+    print('WINDOWS_CHANNEL_VERIFIED_COMMIT=' + revision)
     print('WINDOWS_CHANNEL_PUBLISHED=' + data[0]['tag_name'])
 
 
