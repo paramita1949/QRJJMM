@@ -71,6 +71,7 @@ scripts/license_issuer/**/__pycache__/
 !scripts/license_issuer/prepare_test_runtime.py
 !flutter_app/test/
 flutter_app/test/*
+!flutter_app/test/layer_picking_mobile_test.dart
 !flutter_app/test/inventory_inbound_main_test.dart
 !flutter_app/test/inventory_quantity_display_test.dart
 !flutter_app/test/security_gate_test.dart

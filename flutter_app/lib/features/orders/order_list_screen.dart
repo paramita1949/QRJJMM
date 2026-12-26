@@ -2257,12 +2257,16 @@ class _RestockAggregateCard extends StatelessWidget {
                               style: TextStyle(color: restockColor),
                             ),
                             TextSpan(
-                              text: BoardCalculator.format(
+                              text: _pickingQuantity(
                                 boxes: row.totalBoxes,
                                 boxesPerBoard: row.boxesPerBoard,
                                 boxesPerLayer: row.boxesPerLayer,
                               ),
                               style: TextStyle(color: restockColor),
+                            ),
+                            TextSpan(
+                              text:
+                                  '\n${_pickingPackaging(row.boxesPerBoard, row.boxesPerLayer)}',
                             ),
                           ],
                         ),
@@ -2278,6 +2282,35 @@ class _RestockAggregateCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _pickingQuantity({
+  required int boxes,
+  required int boxesPerBoard,
+  int? boxesPerLayer,
+}) {
+  if (boxesPerBoard <= 0) return '$boxes箱';
+  final boards = boxes ~/ boxesPerBoard;
+  final remainder = boxes % boxesPerBoard;
+  if (boards > 0 && remainder == 0) return '$boards板';
+  final layerSize = boxesPerLayer != null &&
+          boxesPerLayer > 0 &&
+          boxesPerLayer <= boxesPerBoard
+      ? boxesPerLayer
+      : null;
+  final loose =
+      BoardCalculator.formatLoose(boxes: remainder, boxesPerLayer: layerSize);
+  return boards == 0 ? loose : '$boards板 · $loose';
+}
+
+String _pickingPackaging(int boxesPerBoard, int? boxesPerLayer) {
+  final board = boxesPerBoard > 0 ? '$boxesPerBoard箱/板' : '每板箱数未设置';
+  final layer = boxesPerLayer != null &&
+          boxesPerLayer > 0 &&
+          boxesPerLayer <= boxesPerBoard
+      ? '$boxesPerLayer箱/层'
+      : '每层箱数未设置';
+  return '$board · $layer';
 }
 
 class _RestockWaybillSheet extends StatelessWidget {
@@ -2306,7 +2339,7 @@ class _RestockWaybillSheet extends StatelessWidget {
     );
     final location = aggregate.location?.trim();
     final summaryText =
-        '合计 ${aggregate.totalBoxes}箱 · ${BoardCalculator.format(boxes: aggregate.totalBoxes, boxesPerBoard: aggregate.boxesPerBoard, boxesPerLayer: aggregate.boxesPerLayer)}'
+        '合计 ${aggregate.totalBoxes}箱 · ${_pickingQuantity(boxes: aggregate.totalBoxes, boxesPerBoard: aggregate.boxesPerBoard, boxesPerLayer: aggregate.boxesPerLayer)}'
         '${location == null || location.isEmpty ? '' : ' · 库位 $location'}';
     return Container(
       key: const Key('restockWaybillSheet'),
@@ -2343,6 +2376,15 @@ class _RestockWaybillSheet extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             summaryText,
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _pickingPackaging(aggregate.boxesPerBoard, aggregate.boxesPerLayer),
             style: const TextStyle(
               color: AppTheme.textSecondary,
               fontSize: 12,
@@ -2432,7 +2474,7 @@ class _RestockWaybillSheet extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      '${line.totalBoxes}箱 · ${BoardCalculator.format(boxes: line.totalBoxes, boxesPerBoard: line.boxesPerBoard, boxesPerLayer: line.boxesPerLayer)}',
+                                      '${line.totalBoxes}箱 · ${_pickingQuantity(boxes: line.totalBoxes, boxesPerBoard: line.boxesPerBoard, boxesPerLayer: line.boxesPerLayer)}',
                                       style: const TextStyle(
                                         color: Color(0xFF1D4ED8),
                                         fontSize: 12,
