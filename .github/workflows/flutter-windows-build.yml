@@ -1,10 +1,16 @@
 name: JIEMEI Windows CI
+run-name: 'WINDOWS V4.10.6 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
 
 on:
   push:
     branches: [main]
-    paths: ["windows_app/**", "packages/**", "scripts/license_issuer/**", ".github/workflows/flutter-windows-build.yml"]
+    paths: ["windows_app/**", "packages/**", "scripts/license_issuer/**"]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish to the customer release and update channel'
+        type: boolean
+        default: true
 
 concurrency:
   group: jiemei-windows-${{ github.ref }}
@@ -14,13 +20,26 @@ jobs:
   windows-build:
     runs-on: windows-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      version: ${{ steps.preflight.outputs.version }}
+      zip_sha256: ${{ steps.package.outputs.sha256 }}
+      source_sha: ${{ steps.package.outputs.source_sha }}
     defaults:
       run:
         working-directory: windows_app
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
+      - name: Check version, title and release notes
+        id: preflight
+        working-directory: .
+        run: |
+          python tool/check_ci_release.py Windows
+          if ($LASTEXITCODE -ne 0) { throw 'Windows release preflight failed' }
+          python -m unittest discover -s tool -p 'test_*ci_release.py' -v
+          if ($LASTEXITCODE -ne 0) { throw 'Release version and title tests failed' }
+          python -m unittest discover -s tool -p 'test_publish_windows_channel.py' -v
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.9'
@@ -109,26 +128,53 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Windows native build failed' }
           } finally { if (Test-Path -LiteralPath $config) { Remove-Item -LiteralPath $config -Force } }
       - name: Package full application
-        run: ./tool/package_windows.ps1 -NoBuild -OutputDirectory ../windows-output
-      - uses: actions/upload-artifact@v4
+        id: package
+        run: |
+          ./tool/package_windows.ps1 -NoBuild -OutputDirectory ../windows-output
+          $files = @(Get-ChildItem ../windows-output -File -Filter '*.zip')
+          if ($files.Count -ne 1) { throw 'Expected exactly one Windows ZIP' }
+          "sha256=$((Get-FileHash -LiteralPath $files[0].FullName).Hash)" >> $env:GITHUB_OUTPUT
+          "source_sha=$env:GITHUB_SHA" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v7
         with:
           name: jiemei-windows-x64
           path: windows-output/*.zip
+          if-no-files-found: error
+
+  windows-release:
+    name: Publish Windows Release
+    needs: windows-build
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: jiemei-windows-x64
+          path: windows-output
       - name: Publish independent Windows release
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.JIEMEI_RELEASE_TOKEN }}
           GH_REPO: Booyong/JIEMEI
+          BUILD_VERSION: ${{ needs.windows-build.outputs.version }}
+          BUILD_SOURCE_SHA: ${{ needs.windows-build.outputs.source_sha }}
+          BUILD_ZIP_SHA: ${{ needs.windows-build.outputs.zip_sha256 }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) { throw 'JIEMEI_RELEASE_TOKEN is required with contents:write on Booyong/JIEMEI.' }
-          $version = ((Get-Content pubspec.yaml | Where-Object { $_.StartsWith('version:') }).Split(':',2)[1]).Trim().Split('+')[0]
+          $version = $env:BUILD_VERSION
           $tag = 'windows-v' + $version
-          $zip = Get-ChildItem ../windows-output -Filter '*.zip' | Select-Object -First 1
+          $files = @(Get-ChildItem windows-output -File -Filter '*.zip')
+          if ($files.Count -ne 1 -or $env:BUILD_SOURCE_SHA -cne $env:GITHUB_SHA) { throw 'Windows artifact does not belong to this build' }
+          $zip = $files[0]
+          if ((Get-FileHash -LiteralPath $zip.FullName).Hash -cne $env:BUILD_ZIP_SHA) { throw 'Windows artifact checksum mismatch' }
           # Use an ASCII filename: GitHub strips Chinese prefixes on upload.
           $releaseZip = Join-Path $zip.DirectoryName ("Jiemei-Windows-v$version-x64.zip")
           Copy-Item -LiteralPath $zip.FullName -Destination $releaseZip
-          $notesFile = '../windows-output/release-notes.md'
-          python ../tool/customer_release_notes.py Windows $version --out $notesFile
+          $notesFile = 'windows-output/release-notes.md'
+          python tool/customer_release_notes.py Windows $version --out $notesFile
           if ($LASTEXITCODE -ne 0) { throw 'Customer release notes are missing or invalid' }
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) { gh release create $tag --title "洁美 Windows $version" --notes-file $notesFile --target main }
@@ -137,5 +183,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows release notes update failed' }
           gh release upload $tag $releaseZip --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Windows release asset upload failed' }
-          python ../tool/publish_windows_channel.py --out ../windows-output/windows-update.json
-          if ($LASTEXITCODE -ne 0) { throw 'Windows release channel publication failed' }
+
+  windows-channel:
+    name: Sync Windows update channel
+    needs: windows-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Publish verified Windows channel
+        env:
+          GH_TOKEN: ${{ secrets.JIEMEI_RELEASE_TOKEN }}
+        run: python tool/publish_windows_channel.py --out /tmp/windows-update.json

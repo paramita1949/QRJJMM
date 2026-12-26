@@ -39,6 +39,30 @@ switch ($Part) {
 
 $next = "$major.$minor.$patch"
 $updated = [regex]::Replace($raw, '(?m)^version:\s*.*$', "version: $next", 1)
+# Actions resolves run-name before checkout, so keep its version literal in sync.
+$pubspecFull = [IO.Path]::GetFullPath($PubspecPath)
+$appDir = Split-Path -Parent $pubspecFull
+$workflowName = switch (Split-Path -Leaf $appDir) {
+    'windows_app' { 'flutter-windows-build.yml' }
+    'flutter_app' { 'flutter-android-build.yml' }
+}
+$workflowPath = $null
+if ($workflowName -and (Split-Path -Leaf $pubspecFull) -eq 'pubspec.yaml') {
+    $workflowPath = Join-Path (Split-Path -Parent $appDir) ".github/workflows/$workflowName"
+}
+if ($workflowPath -and (Test-Path -LiteralPath $workflowPath)) {
+    $workflow = [IO.File]::ReadAllText($workflowPath)
+    $titleVersion = [regex]'(?m)(^run-name: ''[^\r\n]+ V)\d+\.\d+\.\d+(?= )'
+    if ($titleVersion.Matches($workflow).Count -ne 1) {
+        throw "Expected one versioned run-name in $workflowPath"
+    }
+    $renamed = $titleVersion.Replace($workflow, [System.Text.RegularExpressions.MatchEvaluator]{
+        param($m)
+        $m.Groups[1].Value + $next
+    })
+    [IO.File]::WriteAllText($workflowPath, $renamed, [Text.UTF8Encoding]::new($false))
+}
+
 [System.IO.File]::WriteAllText(
     [System.IO.Path]::GetFullPath($PubspecPath),
     $updated.TrimEnd() + [Environment]::NewLine,
