@@ -52,6 +52,16 @@ class _InventoryDetailScreenState extends State<InventoryDetailScreen> {
   int _queryVersion = 0;
   Timer? _filterDebounce;
 
+  void _cycleInboundUnit() {
+    setState(() {
+      _inboundUnit = switch (_inboundUnit) {
+        InventoryQuantityUnit.pieces => InventoryQuantityUnit.boxes,
+        InventoryQuantityUnit.boxes => InventoryQuantityUnit.boards,
+        InventoryQuantityUnit.boards => InventoryQuantityUnit.pieces,
+      };
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -172,8 +182,11 @@ class _InventoryDetailScreenState extends State<InventoryDetailScreen> {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text('入库数量',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                TextButton(
+                  onPressed: _cycleInboundUnit,
+                  child: const Text('入库数量',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
                 SegmentedButton<InventoryQuantityUnit>(
                   key: const Key('inventoryInboundUnit'),
                   showSelectedIcon: false,
@@ -494,6 +507,7 @@ class _InventoryDetailScreenState extends State<InventoryDetailScreen> {
           child: _InventoryRowCard(
             row: row,
             inboundUnit: _inboundUnit,
+            onCycleInboundUnit: _cycleInboundUnit,
             highlightBatch: duplicateDateKeys
                 .contains('${row.product.code}|${row.batch.dateBatch}'),
             batchCodeVariants:
@@ -531,6 +545,7 @@ class _InventoryDetailScreenState extends State<InventoryDetailScreen> {
       _ZeroStockDetailPanel(
         key: Key('inventoryZeroDetail-$selectedCode'),
         inboundUnit: _inboundUnit,
+        onCycleInboundUnit: _cycleInboundUnit,
         productCode: selectedCode,
         rows: selectedRows,
         totalBatches: selectedRows.length,
@@ -870,6 +885,7 @@ class _ZeroStockDetailPanel extends StatelessWidget {
   const _ZeroStockDetailPanel({
     super.key,
     required this.inboundUnit,
+    required this.onCycleInboundUnit,
     required this.productCode,
     required this.rows,
     required this.totalBatches,
@@ -881,6 +897,7 @@ class _ZeroStockDetailPanel extends StatelessWidget {
   });
 
   final InventoryQuantityUnit inboundUnit;
+  final VoidCallback onCycleInboundUnit;
   final String productCode;
   final List<InventoryDetailRow> rows;
   final int totalBatches;
@@ -957,6 +974,7 @@ class _ZeroStockDetailPanel extends StatelessWidget {
                   child: _ZeroStockBatchTile(
                     row: row,
                     inboundUnit: inboundUnit,
+                    onCycleInboundUnit: onCycleInboundUnit,
                     highlightBatch: duplicateDateKeys.contains(key),
                     batchCodeVariants:
                         batchCodesByProductDate[key] ?? const <String>[],
@@ -977,6 +995,7 @@ class _ZeroStockBatchTile extends StatelessWidget {
   const _ZeroStockBatchTile({
     required this.row,
     required this.inboundUnit,
+    required this.onCycleInboundUnit,
     required this.highlightBatch,
     required this.batchCodeVariants,
     required this.onEditRemark,
@@ -985,6 +1004,7 @@ class _ZeroStockBatchTile extends StatelessWidget {
   });
 
   final InventoryQuantityUnit inboundUnit;
+  final VoidCallback onCycleInboundUnit;
   final InventoryDetailRow row;
   final bool highlightBatch;
   final List<String> batchCodeVariants;
@@ -1048,13 +1068,9 @@ class _ZeroStockBatchTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  '入库数量 ${_inboundQuantity(row, inboundUnit)}',
-                  style: const TextStyle(
-                    color: AppTheme.primary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
+                _InboundQuantityButton(
+                  text: '入库数量 ${_inboundQuantity(row, inboundUnit)}',
+                  onPressed: onCycleInboundUnit,
                 ),
               ],
             ),
@@ -1167,6 +1183,7 @@ class _InventoryRowCard extends StatelessWidget {
   const _InventoryRowCard({
     required this.row,
     required this.inboundUnit,
+    required this.onCycleInboundUnit,
     required this.highlightBatch,
     required this.batchCodeVariants,
     required this.onEditRemark,
@@ -1175,6 +1192,7 @@ class _InventoryRowCard extends StatelessWidget {
   });
 
   final InventoryQuantityUnit inboundUnit;
+  final VoidCallback onCycleInboundUnit;
   final InventoryDetailRow row;
   final bool highlightBatch;
   final List<String> batchCodeVariants;
@@ -1184,7 +1202,7 @@ class _InventoryRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final boardText = BoardCalculator.format(
+    final boardText = BoardCalculator.formatQuantity(
       boxes: row.currentBoxes,
       boxesPerBoard: row.batch.boxesPerBoard,
       boxesPerLayer: row.batch.boxesPerLayer ?? row.product.boxesPerLayer,
@@ -1274,8 +1292,9 @@ class _InventoryRowCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _MetricChip(
+              _InboundQuantityButton(
                 text: '入库数量 ${_inboundQuantity(row, inboundUnit)}',
+                onPressed: onCycleInboundUnit,
               ),
               _MetricChip(
                 text: '总数 ${row.totalPieces}',
@@ -1302,7 +1321,7 @@ class _InventoryRowCard extends StatelessWidget {
                   textColor: const Color(0xFF92400E),
                   backgroundColor: const Color(0xFFFFF7ED),
                 ),
-              _MetricChip(text: '现存点数 $boardText'),
+              _MetricChip(text: '现存数量 $boardText'),
               _MetricChip(
                 text:
                     '${row.batch.boxesPerBoard}箱/板 · ${row.product.piecesPerBox}件/箱',
@@ -1372,6 +1391,40 @@ String _inboundQuantity(InventoryDetailRow row, InventoryQuantityUnit unit) {
     boxesPerBoard: row.batch.boxesPerBoard,
     unit: unit,
   );
+}
+
+class _InboundQuantityButton extends StatelessWidget {
+  const _InboundQuantityButton({required this.text, required this.onPressed});
+
+  final String text;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: '切换入库数量单位：件、箱、板',
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: AppTheme.primary,
+          backgroundColor: const Color(0xFFF3F6FB),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: Text(text)),
+            const SizedBox(width: 6),
+            const Icon(Icons.swap_horiz_rounded, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _MetricChip extends StatelessWidget {

@@ -70,6 +70,25 @@ void main() {
           expect(find.text('2,400 件'), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
+        for (final quantity in ['2板＋20箱', '3000件', '100箱']) {
+          final inbound = find.textContaining('入库数量 ');
+          await tester.ensureVisible(inbound);
+          await tester.pumpAndSettle();
+          await tester.tap(inbound);
+          await tester.pumpAndSettle();
+          expect(find.text('入库数量 $quantity'), findsOneWidget);
+          expect(find.text('总数 2400'), findsOneWidget);
+          expect(find.text('可用 70箱'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+        expect(find.text('现存数量 80箱＝2板'), findsOneWidget);
+        expect(find.textContaining('现存点数'), findsNothing);
+        final heading = find.text('入库数量');
+        await tester.ensureVisible(heading);
+        await tester.pumpAndSettle();
+        await tester.tap(heading);
+        await tester.pumpAndSettle();
+        expect(find.text('入库数量 2板＋20箱'), findsOneWidget);
         expect(await db.select(db.batches).getSingle(), before);
         expect(await db.select(db.stockMovements).get(), hasLength(1));
         // ignore: avoid_print
@@ -119,6 +138,17 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('inventory-group-19723')));
     expect(find.text('入库数量 2400件'), findsOneWidget);
     expect(find.text('总数 0'), findsOneWidget);
+    await tester.tap(find.text('零库存'));
+    await tester.pumpAndSettle();
+    for (final quantity in ['80箱', '2板', '2400件']) {
+      final inbound = find.textContaining('入库数量 ');
+      await tester.ensureVisible(inbound);
+      await tester.pumpAndSettle();
+      await tester.tap(inbound);
+      await tester.pumpAndSettle();
+      expect(find.text('入库数量 $quantity'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

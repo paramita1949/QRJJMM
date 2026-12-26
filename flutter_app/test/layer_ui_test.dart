@@ -57,7 +57,7 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.byKey(const Key('inventory-group-72067')));
         await t.pumpAndSettle();
-        expect(find.text('现存点数 2板＋20箱（2层+4箱）'), findsOneWidget);
+        expect(find.text('现存数量 100箱＝2板＋20箱（2层+4箱）'), findsOneWidget);
         expect(t.takeException(), isNull);
         // ignore: avoid_print
         print(
