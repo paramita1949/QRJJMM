@@ -2253,20 +2253,11 @@ class _RestockAggregateCard extends StatelessWidget {
                               ),
                             ),
                             TextSpan(
-                              text: ' · ${row.totalBoxes}箱 · ',
-                              style: TextStyle(color: restockColor),
-                            ),
-                            TextSpan(
-                              text: _pickingQuantity(
+                              text: ' · ${_pickingSummaryQuantity(
                                 boxes: row.totalBoxes,
                                 boxesPerBoard: row.boxesPerBoard,
-                                boxesPerLayer: row.boxesPerLayer,
-                              ),
+                              )}',
                               style: TextStyle(color: restockColor),
-                            ),
-                            TextSpan(
-                              text:
-                                  '\n${_pickingPackaging(row.boxesPerBoard, row.boxesPerLayer)}',
                             ),
                           ],
                         ),
@@ -2282,6 +2273,23 @@ class _RestockAggregateCard extends StatelessWidget {
       ),
     );
   }
+}
+
+String _pickingSummaryQuantity(
+    {required int boxes, required int boxesPerBoard}) {
+  if (boxesPerBoard <= 0 || boxes < boxesPerBoard) return '$boxes箱';
+  return '$boxes箱 · ${BoardCalculator.format(boxes: boxes, boxesPerBoard: boxesPerBoard)}';
+}
+
+String _merchantPickingQuantity({
+  required int boxes,
+  required int boxesPerBoard,
+  int? boxesPerLayer,
+}) {
+  final breakdown = _pickingQuantity(
+      boxes: boxes, boxesPerBoard: boxesPerBoard, boxesPerLayer: boxesPerLayer);
+  final total = '$boxes箱';
+  return breakdown == total ? total : '$total · $breakdown';
 }
 
 String _pickingQuantity({
@@ -2338,8 +2346,7 @@ class _RestockWaybillSheet extends StatelessWidget {
       (sum, item) => sum + item.totalBoxes,
     );
     final location = aggregate.location?.trim();
-    final summaryText =
-        '合计 ${aggregate.totalBoxes}箱 · ${_pickingQuantity(boxes: aggregate.totalBoxes, boxesPerBoard: aggregate.boxesPerBoard, boxesPerLayer: aggregate.boxesPerLayer)}'
+    final summaryText = '合计 ${aggregate.totalBoxes}箱'
         '${location == null || location.isEmpty ? '' : ' · 库位 $location'}';
     return Container(
       key: const Key('restockWaybillSheet'),
@@ -2376,15 +2383,6 @@ class _RestockWaybillSheet extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             summaryText,
-            style: const TextStyle(
-              color: AppTheme.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _pickingPackaging(aggregate.boxesPerBoard, aggregate.boxesPerLayer),
             style: const TextStyle(
               color: AppTheme.textSecondary,
               fontSize: 12,
@@ -2474,7 +2472,7 @@ class _RestockWaybillSheet extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      '${line.totalBoxes}箱 · ${_pickingQuantity(boxes: line.totalBoxes, boxesPerBoard: line.boxesPerBoard, boxesPerLayer: line.boxesPerLayer)}',
+                                      '${_merchantPickingQuantity(boxes: line.totalBoxes, boxesPerBoard: line.boxesPerBoard, boxesPerLayer: line.boxesPerLayer)}\n${_pickingPackaging(line.boxesPerBoard, line.boxesPerLayer)}',
                                       style: const TextStyle(
                                         color: Color(0xFF1D4ED8),
                                         fontSize: 12,

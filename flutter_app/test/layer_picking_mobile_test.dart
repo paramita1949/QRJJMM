@@ -41,9 +41,10 @@ void main() {
       final orders = OrderDao(db);
       final fixtures = [
         ('A', 80, 8, null, '80箱 · 2板', '40箱/板 · 8箱/层'),
-        ('B', 7, 8, null, '7箱 · 7箱', '40箱/板 · 8箱/层'),
-        ('C', 57, null, null, '57箱 · 1板 · 17箱', '40箱/板 · 每层箱数未设置'),
-        ('D', 57, 8, 4, '57箱 · 1板 · 17箱（4层+1箱）', '40箱/板 · 4箱/层'),
+        ('B', 7, 8, null, '7箱', '40箱/板 · 8箱/层'),
+        ('C', 57, null, null, '57箱 · 1板+17箱', '40箱/板 · 每层箱数未设置'),
+        ('D', 57, 8, 4, '57箱 · 1板+17箱', '40箱/板 · 4箱/层'),
+        ('E', 30, null, null, '30箱', '40箱/板 · 每层箱数未设置'),
       ];
       for (final fixture in fixtures) {
         final product = await products.createProduct(
@@ -89,10 +90,106 @@ void main() {
         await tester.pumpAndSettle();
         final text = tester.widget<RichText>(row).text.toPlainText();
         expect(text, contains(fixture.$5));
-        expect(text, contains(fixture.$6));
-        if (fixture.$3 == null) expect(text, isNot(contains('层）')));
+        expect(text, isNot(contains('箱/层')));
+        expect(text, isNot(contains('箱/板')));
+        expect(text, isNot(contains('层）')));
+        expect(text, isNot(contains('7箱 · 7箱')));
+        expect(text, isNot(contains('30箱 · 30箱')));
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        final sheet = find.byKey(const Key('restockWaybillSheet'));
+        expect(
+            find.descendant(
+                of: sheet, matching: find.textContaining(fixture.$6)),
+            findsOneWidget);
+        if (fixture.$1 == 'D') {
+          expect(
+              find.descendant(
+                  of: sheet, matching: find.textContaining('17箱（4层+1箱）')),
+              findsOneWidget);
+        }
+        if (fixture.$1 == 'B') {
+          expect(
+              find.descendant(
+                  of: sheet, matching: find.textContaining('7箱 · 7箱')),
+              findsNothing);
+        }
+        Navigator.of(tester.element(sheet)).pop();
+        await tester.pumpAndSettle();
       }
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  }
+  for (final picked in [false, true]) {
+    testWidgets('layers belong to individual merchants picked=$picked',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final products = ProductDao(db);
+      final orders = OrderDao(db);
+      final product = await products.createProduct(
+          code: '72068',
+          name: '分商家',
+          boxesPerBoard: 40,
+          piecesPerBox: 12,
+          boxesPerLayer: const Value(8));
+      final batch = await products.createBatch(
+          productId: product,
+          actualBatch: 'M',
+          dateBatch: '2026.12.26',
+          initialBoxes: 100);
+      for (final entry in [('甲商家', 17), ('乙商家', 40)]) {
+        final order = await orders.createOrder(
+            waybillNo: entry.$1,
+            merchantName: entry.$1,
+            orderDate: DateTime(2026, 12, 26));
+        await orders.addOrderItem(
+            orderId: order,
+            productId: product,
+            batchId: batch,
+            boxes: entry.$2,
+            boxesPerBoard: 40,
+            piecesPerBox: 12);
+        if (picked) {
+          final item = await (db.select(db.orderItems)
+                ..where((i) => i.orderId.equals(order)))
+              .getSingle();
+          await orders.updateOrderItemPicked(itemId: item.id, isPicked: true);
+        }
+      }
+      await tester.pumpWidget(MaterialApp(
+          home: OrderListScreen(
+              database: db, searchPreferenceStore: _Preferences())));
+      await tester.pumpAndSettle();
+      final summary = richContaining('72068 · M · 2026.12.26');
+      final text = tester.widget<RichText>(summary).text.toPlainText();
+      expect(text, endsWith('57箱 · 1板+17箱'));
+      expect(text, isNot(contains('层')));
+      await tester.ensureVisible(summary);
+      await tester.tap(summary);
+      await tester.pumpAndSettle();
+      final sheet = find.byKey(const Key('restockWaybillSheet'));
+      expect(find.descendant(of: sheet, matching: find.text('合计 57箱')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: sheet, matching: find.text('17箱 · 17箱（2层+1箱）\n40箱/板 · 8箱/层')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: sheet, matching: find.text('40箱 · 1板\n40箱/板 · 8箱/层')),
+          findsOneWidget);
+      expect(
+          find.descendant(of: sheet, matching: find.textContaining('57箱 · 1板')),
+          findsNothing);
+      expect(tester.takeException(), isNull);
+      expect(await db.select(db.stockMovements).get(), isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
@@ -153,8 +250,9 @@ void main() {
           final summary = richContaining('72067 · LAYER-A · 2026.12.26');
           expect(summary, findsOneWidget);
           final text = tester.widget<RichText>(summary).text.toPlainText();
-          expect(text, contains('57箱 · 1板 · 17箱（2层+1箱）'));
-          expect(text, contains('40箱/板 · 8箱/层'));
+          expect(text, contains('57箱 · 1板+17箱'));
+          expect(text, isNot(contains('层')));
+          expect(text, isNot(contains('箱/板')));
           await tester.ensureVisible(summary);
           await tester.pumpAndSettle();
           await tester.tap(summary);
@@ -164,9 +262,10 @@ void main() {
           expect(
               find.descendant(
                   of: sheet, matching: find.textContaining('1板 · 17箱（2层+1箱）')),
-              findsNWidgets(2));
+              findsOneWidget);
           expect(
-              find.descendant(of: sheet, matching: find.text('40箱/板 · 8箱/层')),
+              find.descendant(
+                  of: sheet, matching: find.textContaining('40箱/板 · 8箱/层')),
               findsOneWidget);
           expect(tester.takeException(), isNull);
           expect(await db.select(db.orderItems).getSingle(), before);

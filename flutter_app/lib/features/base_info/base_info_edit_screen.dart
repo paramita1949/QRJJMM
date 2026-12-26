@@ -196,6 +196,7 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
                         keyboardType: TextInputType.number,
                         prefixIcon: Icons.numbers_outlined,
                         validator: _validateStockPieces,
+                        allowZero: _isEditing,
                         onChanged: (_) => setState(() {}),
                       ),
                     ],
@@ -854,7 +855,8 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
     if (stockPieces == null) {
       return '请输入数字';
     }
-    if (stockPieces <= 0) {
+    if (stockPieces < 0 || (!_isEditing && stockPieces == 0)) {
+      if (_isEditing) return '请输入大于或等于0的数字';
       return '请输入大于0的数字';
     }
     final piecesPerBox = int.tryParse(_piecesPerBoxController.text.trim());
@@ -1195,6 +1197,7 @@ class _TextField extends StatelessWidget {
     this.keyboardType,
     this.maxLines = 1,
     this.requiredField = true,
+    this.allowZero = false,
     this.validator,
     this.onChanged,
     this.fillColor = const Color(0xFFF6F8FC),
@@ -1207,6 +1210,7 @@ class _TextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final int maxLines;
   final bool requiredField;
+  final bool allowZero;
   final String? Function(String?)? validator;
   final ValueChanged<String>? onChanged;
   final Color fillColor;
@@ -1234,7 +1238,8 @@ class _TextField extends StatelessWidget {
           if (number == null) {
             return '请输入数字';
           }
-          if (number <= 0) {
+          if (number < 0 || (!allowZero && number == 0)) {
+            if (allowZero) return '请输入大于或等于0的数字';
             return '请输入大于0的数字';
           }
         }

@@ -1,5 +1,5 @@
 name: JIEMEI Android CI & Release
-run-name: '安卓 V4.9.4 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
+run-name: '安卓 V4.9.5 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
 
 on:
   push:

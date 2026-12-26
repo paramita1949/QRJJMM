@@ -520,7 +520,7 @@ class ProductDao {
     List<String>? locationImages,
     String? remark,
   }) async {
-    _validatePositive(currentBoxes, 'currentBoxes');
+    _validateNonNegative(currentBoxes, 'currentBoxes');
     _validatePositive(boxesPerBoard, 'boxesPerBoard');
     _validatePositive(piecesPerBox, 'piecesPerBox');
     if (boxesPerLayer.present) {
@@ -556,7 +556,7 @@ class ProductDao {
         (sum, movement) => sum + _movementDelta(movement),
       );
       final initialBoxes = currentBoxes - movementDelta;
-      _validatePositive(initialBoxes, 'initialBoxes');
+      _validateNonNegative(initialBoxes, 'initialBoxes');
 
       await (_database.update(
         _database.products,

@@ -12,6 +12,81 @@ import 'package:qrscan_flutter/shared/utils/board_calculator.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('legacy empty batch with no movements can save layer spec', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final dao = ProductDao(db);
+    final p = await dao.createProduct(
+        code: 'EMPTY', name: '旧空库存', boxesPerBoard: 40, piecesPerBox: 30);
+    final b = await dao.createBatch(
+        productId: p,
+        actualBatch: 'EMPTY',
+        dateBatch: '2029.9.7',
+        initialBoxes: 1);
+    await (db.update(db.batches)..where((t) => t.id.equals(b)))
+        .write(const BatchesCompanion(initialBoxes: Value(0)));
+    await dao.updateBaseInfoEntry(
+        batchId: b,
+        code: 'EMPTY',
+        name: '旧空库存',
+        actualBatch: 'EMPTY',
+        dateBatch: '2029.9.7',
+        currentBoxes: 0,
+        boxesPerBoard: 40,
+        piecesPerBox: 30,
+        boxesPerLayer: const Value(8),
+        tsRequired: false);
+    final entry = await dao.getBaseInfoEntry(b);
+    expect(entry!.currentBoxes, 0);
+    expect(entry.batch.initialBoxes, 0);
+    expect(entry.batch.boxesPerLayer, 8);
+    expect(await db.select(db.stockMovements).get(), isEmpty);
+  });
+  test('editing zero-stock packaging preserves stock and rejects negatives',
+      () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final dao = ProductDao(db);
+    final p = await dao.createProduct(
+        code: 'ZERO', name: '空库存规格', boxesPerBoard: 40, piecesPerBox: 30);
+    final b = await dao.createBatch(
+        productId: p,
+        actualBatch: 'ZERO',
+        dateBatch: '2029.9.7',
+        initialBoxes: 100);
+    await StockDao(db).addMovement(
+        batchId: b,
+        movementDate: DateTime(2026, 12, 26),
+        type: StockMovementType.orderOut,
+        boxes: 100);
+    final movements = await db.select(db.stockMovements).get();
+    Future<void> update(int current) => dao.updateBaseInfoEntry(
+        batchId: b,
+        code: 'ZERO',
+        name: '空库存规格',
+        actualBatch: 'ZERO',
+        dateBatch: '2029.9.7',
+        currentBoxes: current,
+        boxesPerBoard: 40,
+        piecesPerBox: 30,
+        boxesPerLayer: const Value(8),
+        tsRequired: false);
+    await update(0);
+    final entry = await dao.getBaseInfoEntry(b);
+    expect(entry!.currentBoxes, 0);
+    expect(entry.batch.initialBoxes, 100);
+    expect(entry.batch.boxesPerLayer, 8);
+    expect(await db.select(db.stockMovements).get(), movements);
+    await expectLater(
+        update(-1), throwsA(isA<InvalidProductQuantityException>()));
+    await expectLater(
+        dao.createBatch(
+            productId: p,
+            actualBatch: 'NEW',
+            dateBatch: '2029.9.8',
+            initialBoxes: 0),
+        throwsA(isA<InvalidProductQuantityException>()));
+  });
   for (final quantity in [56, 57]) {
     test(
         'persist layers, physical counting versus preparation and shipment $quantity',
