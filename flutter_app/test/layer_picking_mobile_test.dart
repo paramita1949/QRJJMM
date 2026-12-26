@@ -44,13 +44,15 @@ void main() {
         ('B', 7, 8, null, '7箱', '40箱/板 · 8箱/层'),
         ('C', 57, null, null, '57箱 · 1板+17箱', '40箱/板 · 每层箱数未设置'),
         ('D', 57, 8, 4, '57箱 · 1板+17箱', '40箱/板 · 4箱/层'),
-        ('E', 30, null, null, '30箱', '40箱/板 · 每层箱数未设置'),
+        ('E', 30, null, null, '30箱', '70箱/板 · 每层箱数未设置'),
+        ('F', 10, null, null, '10箱', '70箱/板 · 每层箱数未设置'),
+        ('G', 1, null, null, '1箱', '70箱/板 · 每层箱数未设置'),
       ];
       for (final fixture in fixtures) {
         final product = await products.createProduct(
             code: fixture.$1,
             name: '规格',
-            boxesPerBoard: 40,
+            boxesPerBoard: ['E', 'F', 'G'].contains(fixture.$1) ? 70 : 40,
             piecesPerBox: 12,
             boxesPerLayer: Value(fixture.$3));
         final batch = await products.createBatch(
@@ -101,7 +103,7 @@ void main() {
         expect(
             find.descendant(
                 of: sheet, matching: find.textContaining(fixture.$6)),
-            findsOneWidget);
+            findsNothing);
         if (fixture.$1 == 'D') {
           expect(
               find.descendant(
@@ -178,12 +180,9 @@ void main() {
       expect(find.descendant(of: sheet, matching: find.text('合计 57箱')),
           findsOneWidget);
       expect(
-          find.descendant(
-              of: sheet, matching: find.text('17箱 · 17箱（2层+1箱）\n40箱/板 · 8箱/层')),
+          find.descendant(of: sheet, matching: find.text('17箱 · 17箱（2层+1箱）')),
           findsOneWidget);
-      expect(
-          find.descendant(
-              of: sheet, matching: find.text('40箱 · 1板\n40箱/板 · 8箱/层')),
+      expect(find.descendant(of: sheet, matching: find.text('40箱 · 1板')),
           findsOneWidget);
       expect(
           find.descendant(of: sheet, matching: find.textContaining('57箱 · 1板')),
@@ -260,13 +259,23 @@ void main() {
           final sheet = find.byKey(const Key('restockWaybillSheet'));
           expect(sheet, findsOneWidget);
           expect(
+              find.descendant(of: sheet, matching: find.textContaining('箱/板')),
+              findsNothing);
+          expect(
+              find.descendant(of: sheet, matching: find.textContaining('箱/层')),
+              findsNothing);
+          expect(
+              find.descendant(
+                  of: sheet, matching: find.textContaining('每层箱数未设置')),
+              findsNothing);
+          expect(
               find.descendant(
                   of: sheet, matching: find.textContaining('1板 · 17箱（2层+1箱）')),
               findsOneWidget);
           expect(
               find.descendant(
                   of: sheet, matching: find.textContaining('40箱/板 · 8箱/层')),
-              findsOneWidget);
+              findsNothing);
           expect(tester.takeException(), isNull);
           expect(await db.select(db.orderItems).getSingle(), before);
           expect(await db.select(db.batches).getSingle(), beforeBatch);

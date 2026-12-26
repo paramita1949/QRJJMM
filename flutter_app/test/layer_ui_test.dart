@@ -6,10 +6,93 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qrscan_flutter/data/app_database.dart';
 import 'package:qrscan_flutter/data/daos/product_dao.dart';
 import 'package:qrscan_flutter/data/daos/stock_dao.dart';
+import 'package:qrscan_flutter/data/daos/order_dao.dart';
+import 'package:qrscan_flutter/features/orders/order_detail_screen.dart';
+import 'package:qrscan_flutter/features/orders/order_completion_service.dart';
 import 'package:qrscan_flutter/features/base_info/base_info_edit_screen.dart';
 import 'package:qrscan_flutter/features/inventory/inventory_detail_screen.dart';
 
 void main() {
+  for (final done in [false, true]) {
+    for (final width in [360.0, 600.0]) {
+      for (final scale in [1.0, 1.5]) {
+        testWidgets(
+            'waybill quantity without duplicate conversion done=$done width=$width scale=$scale',
+            (t) async {
+          t.view.physicalSize = Size(width, 1400);
+          t.view.devicePixelRatio = 1;
+          addTearDown(t.view.resetPhysicalSize);
+          addTearDown(t.view.resetDevicePixelRatio);
+          final fixtures = [
+            (10, 70, null, null, '10箱'),
+            (1, 70, null, null, '1箱'),
+            (17, 40, 8, null, '17箱（2层+1箱）'),
+            (57, 40, 8, null, '57箱＝1板＋17箱（2层+1箱）'),
+            (80, 40, 8, null, '80箱＝2板'),
+            (7, 40, 8, null, '7箱'),
+            (57, 40, 8, 4, '57箱＝1板＋17箱（4层+1箱）'),
+          ];
+          for (final fixture in fixtures) {
+            final db = AppDatabase.forTesting(NativeDatabase.memory());
+            try {
+              final products = ProductDao(db);
+              final orders = OrderDao(db);
+              final p = await products.createProduct(
+                  code: '20148',
+                  name: '明细数量',
+                  boxesPerBoard: fixture.$2,
+                  piecesPerBox: 30,
+                  boxesPerLayer: Value(fixture.$3));
+              final b = await products.createBatch(
+                  productId: p,
+                  actualBatch: 'FBLAFEX',
+                  dateBatch: '2029.8.11',
+                  initialBoxes: 100);
+              // Null batch spec uses the product fallback; override has priority.
+              await (db.update(db.batches)..where((v) => v.id.equals(b)))
+                  .write(BatchesCompanion(boxesPerLayer: Value(fixture.$4)));
+              final order = await orders.createOrder(
+                  waybillNo: '1699762',
+                  merchantName: '图源日用',
+                  orderDate: DateTime(2026, 6, 4));
+              await orders.addOrderItem(
+                  orderId: order,
+                  productId: p,
+                  batchId: b,
+                  boxes: fixture.$1,
+                  boxesPerBoard: fixture.$2,
+                  piecesPerBox: 30);
+              if (done) {
+                await OrderCompletionService(db)
+                    .updateStatus(orderId: order, target: OrderStatus.done);
+              }
+              final beforeItems = await db.select(db.orderItems).get();
+              final beforeBatch = await db.select(db.batches).get();
+              final beforeMovements = await db.select(db.stockMovements).get();
+              await t.pumpWidget(MaterialApp(
+                builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: TextScaler.linear(scale)),
+                    child: child!),
+                home: OrderDetailScreen(orderId: order, database: db),
+              ));
+              await t.pumpAndSettle();
+              expect(find.text(fixture.$5), findsOneWidget);
+              expect(find.text('${fixture.$1}箱＝${fixture.$1}箱'), findsNothing);
+              expect(t.takeException(), isNull);
+              expect(await db.select(db.orderItems).get(), beforeItems);
+              expect(await db.select(db.batches).get(), beforeBatch);
+              expect(await db.select(db.stockMovements).get(), beforeMovements);
+              await t.pumpWidget(const SizedBox.shrink());
+              await t.pumpAndSettle();
+            } finally {
+              await db.close();
+            }
+          }
+        });
+      }
+    }
+  }
   for (final current in [0, 2]) {
     for (final width in [360.0, 600.0]) {
       testWidgets('save layer spec independently current=$current width=$width',

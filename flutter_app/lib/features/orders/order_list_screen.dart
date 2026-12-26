@@ -2311,16 +2311,6 @@ String _pickingQuantity({
   return boards == 0 ? loose : '$boards板 · $loose';
 }
 
-String _pickingPackaging(int boxesPerBoard, int? boxesPerLayer) {
-  final board = boxesPerBoard > 0 ? '$boxesPerBoard箱/板' : '每板箱数未设置';
-  final layer = boxesPerLayer != null &&
-          boxesPerLayer > 0 &&
-          boxesPerLayer <= boxesPerBoard
-      ? '$boxesPerLayer箱/层'
-      : '每层箱数未设置';
-  return '$board · $layer';
-}
-
 class _RestockWaybillSheet extends StatelessWidget {
   const _RestockWaybillSheet({
     required this.aggregate,
@@ -2472,7 +2462,11 @@ class _RestockWaybillSheet extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      '${_merchantPickingQuantity(boxes: line.totalBoxes, boxesPerBoard: line.boxesPerBoard, boxesPerLayer: line.boxesPerLayer)}\n${_pickingPackaging(line.boxesPerBoard, line.boxesPerLayer)}',
+                                      _merchantPickingQuantity(
+                                        boxes: line.totalBoxes,
+                                        boxesPerBoard: line.boxesPerBoard,
+                                        boxesPerLayer: line.boxesPerLayer,
+                                      ),
                                       style: const TextStyle(
                                         color: Color(0xFF1D4ED8),
                                         fontSize: 12,

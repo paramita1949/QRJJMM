@@ -1018,7 +1018,7 @@ class _LineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final boardText = BoardCalculator.format(
+    final boardText = BoardCalculator.formatQuantity(
       boxes: line.item.boxes,
       boxesPerBoard: line.batch.boxesPerBoard,
       boxesPerLayer: line.batch.boxesPerLayer ?? line.product.boxesPerLayer,
@@ -1117,7 +1117,7 @@ class _LineCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               _MetricChip(
-                text: '${line.item.boxes}箱＝$boardText',
+                text: boardText,
                 textColor: const Color(0xFFDC2626),
                 backgroundColor: const Color(0xFFFEE2E2),
               ),
