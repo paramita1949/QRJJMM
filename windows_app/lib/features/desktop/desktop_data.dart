@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:qrscan_windows/data/location_photos.dart';
 
 import 'package:qrscan_windows/data/daos/order_dao.dart';
 import 'package:drift/drift.dart';
@@ -102,6 +103,7 @@ class DesktopPickingRow {
       required this.orderIds,
       this.sources = const [],
       this.location,
+      this.locationPhotos = const [],
       this.boxesPerBoard = 1,
       this.boxesPerLayer,
       this.batchCodeVariants = const [],
@@ -117,6 +119,7 @@ class DesktopPickingRow {
       actualInventoryBoxes;
   final int? boxesPerLayer;
   final String? location;
+  final List<String> locationPhotos;
   final List<int> orderIds;
   final List<DesktopPickingSource> sources;
   final List<String> batchCodeVariants, merchantNames;
@@ -451,6 +454,25 @@ class DesktopData {
             })
         .watch()
         .asyncMap((rows) async {
+      // Read each matching batch's photos once, using the quantity query scope.
+      final photosByKey = <(String, String, String), Set<String>>{};
+      if (rows.isNotEmpty) {
+        final photoRows = await database.customSelect('''
+          SELECT DISTINCT b.id,p.code,b.actual_batch,b.date_batch,b.location_images
+          FROM orders o JOIN order_items i ON i.order_id=o.id
+          JOIN products p ON p.id=i.product_id JOIN batches b ON b.id=i.batch_id
+          WHERE ${conditions.join(' AND ')} AND b.location_images != '[]'
+          ORDER BY b.id''', variables: variables).get();
+        for (final photo in photoRows) {
+          final key = (
+            photo.read<String>('code'),
+            photo.read<String>('actual_batch'),
+            photo.read<String>('date_batch')
+          );
+          photosByKey.putIfAbsent(key, () => {}).addAll(
+              decodeLocationPhotos(photo.read<String>('location_images')));
+        }
+      }
       final mobile = await OrderDao(database).orderRestockAggregates(
           status: picked ? status : (status ?? OrderStatus.pending),
           dateRange: range,
@@ -497,6 +519,13 @@ class DesktopData {
             orderIds: sources.map((s) => s.orderId).toList(),
             sources: sources,
             location: m?.location,
+            locationPhotos: photosByKey[(
+                  r.read<String>('code'),
+                  r.read<String>('actual_batch'),
+                  r.read<String>('date_batch')
+                )]
+                    ?.toList() ??
+                const [],
             boxesPerBoard: m?.boxesPerBoard ?? 1,
             boxesPerLayer: m?.boxesPerLayer,
             batchCodeVariants: m?.batchCodeVariants ?? const [],

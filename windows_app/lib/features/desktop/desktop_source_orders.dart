@@ -1,8 +1,60 @@
 import 'package:flutter/material.dart';
+import 'dart:math' as math;
+import 'package:qrscan_windows/shared/widgets/location_photos.dart';
 import 'package:qrscan_windows/shared/utils/board_calculator.dart';
 import 'desktop_data.dart';
 import 'desktop_dates.dart';
 import 'desktop_status_badge.dart';
+
+/// Keep source quantities readable; photos use only the adjacent spare space.
+class DesktopPickingSourceDetails extends StatelessWidget {
+  const DesktopPickingSourceDetails(
+      {super.key,
+      required this.row,
+      required this.picked,
+      required this.showLayers,
+      this.onOpenOrder,
+      this.onOpenBatch});
+  final DesktopPickingRow row;
+  final bool picked, showLayers;
+  final ValueChanged<int>? onOpenOrder;
+  final VoidCallback? onOpenBatch;
+
+  @override
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, bounds) {
+        final source = DesktopInlineSourceOrders(
+            key: const ValueKey('desktop-source-orders'),
+            row: row,
+            picked: picked,
+            showLayers: showLayers,
+            onOpenOrder: onOpenOrder,
+            onOpenBatch: onOpenBatch);
+        if (row.locationPhotos.isEmpty) return source;
+        final photos = SizedBox(
+            width: math.min(280, bounds.maxWidth),
+            child: LocationPhotoPreview(
+                key: ValueKey(row.key),
+                images: row.locationPhotos,
+                swipeable: true,
+                showThumbnails: false));
+        final sourceMinimum =
+            math.min(640.0, MediaQuery.textScalerOf(context).scale(560));
+        final sideBySide = bounds.maxWidth >= sourceMinimum + 12 + 280;
+        // Keep the same children when reflowing so the current photo survives.
+        return Flex(
+            direction: sideBySide ? Axis.horizontal : Axis.vertical,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                  width: math.min(640,
+                      sideBySide ? bounds.maxWidth - 292 : bounds.maxWidth),
+                  child: source),
+              SizedBox(width: sideBySide ? 12 : 0, height: sideBySide ? 0 : 12),
+              photos,
+            ]);
+      });
+}
 
 class DesktopInlineSourceOrders extends StatelessWidget {
   const DesktopInlineSourceOrders(

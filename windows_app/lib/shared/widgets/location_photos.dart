@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
@@ -212,82 +214,133 @@ Widget _photo(String encoded, {bool thumbnail = false, required int index}) {
 /// Desktop inventory shows existing photos directly; editing screens retain
 /// their existing add/delete controls and other read-only screens their button.
 class LocationPhotoPreview extends StatefulWidget {
-  const LocationPhotoPreview({super.key, required this.images});
+  const LocationPhotoPreview(
+      {super.key,
+      required this.images,
+      this.swipeable = false,
+      this.showThumbnails = true});
   final List<String> images;
+  final bool swipeable, showThumbnails;
   @override
   State<LocationPhotoPreview> createState() => _LocationPhotoPreviewState();
 }
 
 class _LocationPhotoPreviewState extends State<LocationPhotoPreview> {
   int _index = 0;
+  final _pages = PageController();
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _go(int index) {
+    if (widget.swipeable) {
+      _pages.animateToPage(index,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 150),
+          curve: Curves.easeOut);
+    } else {
+      setState(() => _index = index);
+    }
+  }
+
   @override
   void didUpdateWidget(LocationPhotoPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!listEquals(oldWidget.images, widget.images)) _index = 0;
+    if (!listEquals(oldWidget.images, widget.images)) {
+      _index = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pages.hasClients) _pages.jumpToPage(0);
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.images.isEmpty) return const SizedBox.shrink();
     final colors = Theme.of(context).colorScheme;
+    Widget mainPhoto(int index) => Material(
+        color: colors.surfaceContainerLow,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+            key: index == _index
+                ? const ValueKey('location-preview-main')
+                : null,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => _LocationPhotoViewer(
+                    images: List.of(widget.images), initial: index))),
+            child: Tooltip(
+                message: '放大第${index + 1}张图片',
+                child: SizedBox(
+                    height: 210,
+                    child: Center(
+                        child: _photo(widget.images[index], index: index))))));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Material(
-          color: colors.surfaceContainerLow,
-          clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.circular(8),
-          child: InkWell(
-              key: const ValueKey('location-preview-main'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => _LocationPhotoViewer(
-                      images: List.of(widget.images), initial: _index))),
-              child: Tooltip(
-                  message: '放大第${_index + 1}张图片',
-                  child: SizedBox(
-                      height: 210,
-                      child: Center(
-                          child:
-                              _photo(widget.images[_index], index: _index)))))),
+      if (widget.swipeable)
+        SizedBox(
+            height: 210,
+            child: ScrollConfiguration(
+                behavior:
+                    ScrollConfiguration.of(context).copyWith(dragDevices: {
+                  PointerDeviceKind.touch,
+                  PointerDeviceKind.mouse,
+                  PointerDeviceKind.stylus,
+                  PointerDeviceKind.invertedStylus,
+                  PointerDeviceKind.trackpad,
+                }),
+                child: PageView.builder(
+                    key: const ValueKey('location-preview-pages'),
+                    controller: _pages,
+                    itemCount: widget.images.length,
+                    onPageChanged: (index) => setState(() => _index = index),
+                    itemBuilder: (_, index) => mainPhoto(index))))
+      else
+        mainPhoto(_index),
       if (widget.images.length > 1) ...[
         Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               IconButton(
                   tooltip: '上一张预览',
-                  onPressed: _index > 0 ? () => setState(() => _index--) : null,
+                  onPressed: _index > 0 ? () => _go(_index - 1) : null,
                   icon: const Icon(Icons.chevron_left)),
               Text('${_index + 1} / ${widget.images.length}'),
               IconButton(
                   tooltip: '下一张预览',
                   onPressed: _index + 1 < widget.images.length
-                      ? () => setState(() => _index++)
+                      ? () => _go(_index + 1)
                       : null,
                   icon: const Icon(Icons.chevron_right)),
             ])),
-        SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (var i = 0; i < widget.images.length; i++)
-                Padding(
-                    padding: const EdgeInsets.only(right: 6, bottom: 8),
-                    child: Semantics(
-                        selected: i == _index,
-                        child: Material(
-                            clipBehavior: Clip.antiAlias,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                                side: BorderSide(
-                                    color: i == _index
-                                        ? colors.primary
-                                        : colors.outlineVariant,
-                                    width: 2)),
-                            child: InkWell(
-                                key: ValueKey('location-preview-thumb-$i'),
-                                onTap: () => setState(() => _index = i),
-                                child: Tooltip(
-                                    message: '第${i + 1}张图片',
-                                    child: _photo(widget.images[i],
-                                        thumbnail: true, index: i))))))
-            ])),
+        if (widget.showThumbnails)
+          SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (var i = 0; i < widget.images.length; i++)
+                  Padding(
+                      padding: const EdgeInsets.only(right: 6, bottom: 8),
+                      child: Semantics(
+                          selected: i == _index,
+                          child: Material(
+                              clipBehavior: Clip.antiAlias,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                  side: BorderSide(
+                                      color: i == _index
+                                          ? colors.primary
+                                          : colors.outlineVariant,
+                                      width: 2)),
+                              child: InkWell(
+                                  key: ValueKey('location-preview-thumb-$i'),
+                                  onTap: () => _go(i),
+                                  child: Tooltip(
+                                      message: '第${i + 1}张图片',
+                                      child: _photo(widget.images[i],
+                                          thumbnail: true, index: i))))))
+              ])),
       ],
     ]);
   }
@@ -313,35 +366,49 @@ class _LocationPhotoViewerState extends State<_LocationPhotoViewer> {
   void _go(int page) => _pages.animateToPage(page,
       duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
   @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text('库位图片 ${_index + 1}/${widget.images.length}')),
-      body: Column(children: [
-        Expanded(
-            child: PageView.builder(
-                controller: _pages,
-                itemCount: widget.images.length,
-                onPageChanged: (index) => setState(() => _index = index),
-                itemBuilder: (_, index) => InteractiveViewer(
-                    minScale: 1,
-                    maxScale: 5,
-                    child: Center(
-                        child: _photo(widget.images[index], index: index))))),
-        SafeArea(
-            top: false,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              IconButton(
-                  tooltip: '上一张',
-                  onPressed: _index > 0 ? () => _go(_index - 1) : null,
-                  icon: const Icon(Icons.chevron_left)),
-              Text('${_index + 1}/${widget.images.length}'),
-              IconButton(
-                  tooltip: '下一张',
-                  onPressed: _index + 1 < widget.images.length
-                      ? () => _go(_index + 1)
-                      : null,
-                  icon: const Icon(Icons.chevron_right)),
-            ])),
-      ]));
+  Widget build(BuildContext context) => CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                Navigator.of(context).maybePop()
+          },
+          child: Focus(
+              autofocus: true,
+              child: Scaffold(
+                  appBar: AppBar(
+                      title:
+                          Text('库位图片 ${_index + 1}/${widget.images.length}')),
+                  body: Column(children: [
+                    Expanded(
+                        child: PageView.builder(
+                            controller: _pages,
+                            itemCount: widget.images.length,
+                            onPageChanged: (index) =>
+                                setState(() => _index = index),
+                            itemBuilder: (_, index) => InteractiveViewer(
+                                minScale: 1,
+                                maxScale: 5,
+                                child: Center(
+                                    child: _photo(widget.images[index],
+                                        index: index))))),
+                    SafeArea(
+                        top: false,
+                        child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              IconButton(
+                                  tooltip: '上一张',
+                                  onPressed:
+                                      _index > 0 ? () => _go(_index - 1) : null,
+                                  icon: const Icon(Icons.chevron_left)),
+                              Text('${_index + 1}/${widget.images.length}'),
+                              IconButton(
+                                  tooltip: '下一张',
+                                  onPressed: _index + 1 < widget.images.length
+                                      ? () => _go(_index + 1)
+                                      : null,
+                                  icon: const Icon(Icons.chevron_right)),
+                            ])),
+                  ]))));
 }
 
 /// 后台缩小过大的现场照片，避免把相机原图反复加载到列表中。

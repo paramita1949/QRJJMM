@@ -90,5 +90,7 @@ void main() {
         'LOCATION_EDITOR_SAVE=2->1->2->0;RELOAD=true;STOCK=10;LOCATION_UNCHANGED=true');
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
+    // Let Drift complete its deferred query-stream cancellation on unmount.
+    await t.pumpAndSettle();
   });
 }

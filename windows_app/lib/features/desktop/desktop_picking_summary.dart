@@ -190,6 +190,10 @@ class _DesktopPickingSummaryState extends State<DesktopPickingSummary> {
                           itemBuilder: (context, i) {
                             final r = rows[i];
                             final expanded = _expanded.contains(r.key);
+                            final detailsWidth = r.locationPhotos.isEmpty
+                                ? sourceWidth
+                                : math.min(932.0,
+                                    math.min(tableWidth, bounds.maxWidth));
                             final header = Material(
                                 color: i.isOdd
                                     ? c.surfaceContainerLowest
@@ -238,8 +242,7 @@ class _DesktopPickingSummaryState extends State<DesktopPickingSummary> {
                                               cell(
                                                   4,
                                                   r.boxesPerBoard > 0
-                                                      ? text(
-                                                          _boardQuantity(r),
+                                                      ? text(_boardQuantity(r),
                                                           color: r.boxes <
                                                                   r
                                                                       .boxesPerBoard
@@ -279,10 +282,8 @@ class _DesktopPickingSummaryState extends State<DesktopPickingSummary> {
                                 ListenableBuilder(
                                     listenable: _horizontal,
                                     child: SizedBox(
-                                        width: sourceWidth,
-                                        child: DesktopInlineSourceOrders(
-                                            key: const ValueKey(
-                                                'desktop-source-orders'),
+                                        width: detailsWidth,
+                                        child: DesktopPickingSourceDetails(
                                             row: r,
                                             picked: widget.picked,
                                             showLayers: showLayers(r),
@@ -296,7 +297,7 @@ class _DesktopPickingSummaryState extends State<DesktopPickingSummary> {
                                         padding: EdgeInsets.only(
                                             left: _horizontal.hasClients
                                                 ? _horizontal.offset.clamp(0.0,
-                                                    tableWidth - sourceWidth)
+                                                    tableWidth - detailsWidth)
                                                 : 0),
                                         child: Align(
                                             alignment: Alignment.topLeft,
