@@ -152,10 +152,8 @@ void main() {
     final before = horizontal.offset;
     final mouse = await t.startGesture(t.getCenter(pages) + const Offset(80, 0),
         kind: PointerDeviceKind.mouse);
-    await mouse.moveBy(const Offset(-20, 0));
-    await t.pump(const Duration(milliseconds: 30));
-    await mouse.moveBy(const Offset(-190, 0));
-    await t.pump(const Duration(milliseconds: 150));
+    // A fast native mouse drag can arrive as one large move before release.
+    await mouse.moveBy(const Offset(-210, 0));
     await mouse.up();
     await t.pumpAndSettle();
     expect(find.text('2 / 3'), findsOneWidget);

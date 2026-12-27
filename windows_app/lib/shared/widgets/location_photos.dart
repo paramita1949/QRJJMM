@@ -293,6 +293,7 @@ class _LocationPhotoPreviewState extends State<LocationPhotoPreview> {
                 }),
                 child: PageView.builder(
                     key: const ValueKey('location-preview-pages'),
+                    dragStartBehavior: DragStartBehavior.down,
                     controller: _pages,
                     itemCount: widget.images.length,
                     onPageChanged: (index) => setState(() => _index = index),
