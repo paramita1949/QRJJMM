@@ -130,10 +130,11 @@ class _OrderListScreenState extends State<OrderListScreen> {
                     ),
                   ],
                 );
+                final dateRangeText = _dateRangeText();
                 final title = PageTitle(
                   icon: Icons.receipt_long_outlined,
                   title: '订单信息',
-                  subtitle: _dateRangeText(),
+                  subtitle: dateRangeText == '未完成' ? null : dateRangeText,
                 );
 
                 if (constraints.maxWidth < 520) {
@@ -141,7 +142,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       title,
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 6),
                       Align(
                         alignment: Alignment.centerRight,
                         child: actions,

@@ -53,6 +53,7 @@ void main() {
         await tester.tap(find.byKey(const Key('inventory-group-72067')));
         await tester.pumpAndSettle();
         expect(find.text('入库数量 100箱'), findsOneWidget);
+        expect(find.byIcon(Icons.swap_horiz_rounded), findsNothing);
         expect(find.text('总数 2400'), findsOneWidget);
         expect(find.text('可用 70箱'), findsOneWidget);
         expect(find.text('2,400 件'), findsOneWidget);
