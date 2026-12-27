@@ -76,7 +76,7 @@ void main() {
         expect(blue, isTrue);
         expect(count.data, picked ? '205 箱' : '57 箱');
         expect(inside(find.text(picked ? '已拣来源' : '待拣来源')), findsOneWidget);
-        expect(inside(find.text(picked ? '5板 · 5箱' : '1板 · 17箱（2层+1箱）')),
+        expect(inside(find.text(picked ? '5板＋5箱' : '1板＋17箱（2层+1箱）')),
             findsOneWidget);
         final name = inside(find.text(merchant));
         final meta = inside(find.text('1699760'));
@@ -133,13 +133,13 @@ void main() {
             await t.tap(find.text('20148'));
             await t.pumpAndSettle();
           }
-          expect(inside(find.text('1板 · 10箱（1层+2箱）')), findsOneWidget);
+          expect(inside(find.text('1板＋10箱（1层+2箱）')), findsOneWidget);
           await (db.update(db.orders)..where((o) => o.id.equals(duplicate)))
               .write(const OrdersCompanion(merchantName: Value('另一家商家')));
           await t.pumpWidget(
               board(await data.watchPickingSummary(picked: picked).first));
           await t.pumpAndSettle();
-          final plain = inside(find.text('1板 · 10箱'));
+          final plain = inside(find.text('1板＋10箱'));
           final detailed = inside(find.textContaining('层'));
           // ignore: avoid_print
           print(
@@ -148,8 +148,8 @@ void main() {
           expect(detailed, findsNothing);
           await captureDesktopUi(
               t, picked ? 'picked-multi-merchant' : 'unpicked-multi-merchant');
-          expect(find.text(picked ? '6板 · 15箱' : '2板 · 27箱'), findsOneWidget);
-          expect(find.text(picked ? '6板 · 15箱（1层+7箱）' : '2板 · 27箱（3层+3箱）'),
+          expect(find.text(picked ? '6板＋15箱' : '2板＋27箱'), findsOneWidget);
+          expect(find.text(picked ? '6板＋15箱（1层+7箱）' : '2板＋27箱（3层+3箱）'),
               findsNothing);
         }
 

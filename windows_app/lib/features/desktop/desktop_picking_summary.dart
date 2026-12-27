@@ -96,7 +96,7 @@ class _DesktopPickingSummaryState extends State<DesktopPickingSummary> {
     final remainder = row.boxes % row.boxesPerBoard;
     if (boards > 0 && remainder == 0) return '$boards板';
     final loose = BoardCalculator.formatLoose(boxes: remainder);
-    return boards == 0 ? loose : '$boards板 · $loose';
+    return boards == 0 ? loose : '$boards板＋$loose';
   }
 
   Widget _table(BuildContext context, List<DesktopPickingRow> rows) =>

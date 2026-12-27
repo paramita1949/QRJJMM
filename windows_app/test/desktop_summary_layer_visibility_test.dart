@@ -48,7 +48,7 @@ void main() {
               const ValueKey('desktop-summary-row-72067|FCKBPEZ|2029.9.10'));
           Finder outer(Finder child) =>
               find.descendant(of: header, matching: child);
-          expect(outer(find.text('1板 · 10箱')), findsOneWidget);
+          expect(outer(find.text('1板＋10箱')), findsOneWidget);
           expect(outer(find.textContaining('层')), findsNothing);
           expect(find.byKey(const ValueKey('desktop-source-orders')),
               findsNothing);
@@ -59,9 +59,9 @@ void main() {
           expect(detail, findsOneWidget);
           expect(
               find.descendant(
-                  of: detail, matching: find.text('1板 · 10箱（1层+2箱）')),
+                  of: detail, matching: find.text('1板＋10箱（1层+2箱）')),
               findsOneWidget);
-          expect(outer(find.text('1板 · 10箱')), findsOneWidget);
+          expect(outer(find.text('1板＋10箱')), findsOneWidget);
           expect(outer(find.textContaining('层')), findsNothing);
           expect(t.getSize(detail).width, lessThanOrEqualTo(640));
           expect(t.getRect(detail).left, greaterThanOrEqualTo(0));
@@ -69,7 +69,7 @@ void main() {
           final size = t.getSize(detail);
           print(
               'OUTER_INNER picked=$picked width=$width height=$height scale=$scale '
-              'sourceWidth=${size.width} sourceHeight=${size.height} outer=1板·10箱 inner=1板·10箱(1层+2箱)');
+              'sourceWidth=${size.width} sourceHeight=${size.height} outer=1板＋10箱 inner=1板＋10箱(1层+2箱)');
           if (width == 1440 && scale == 1.0) {
             await captureDesktopUi(
                 t, picked ? 'picked-outer-inner' : 'unpicked-outer-inner');

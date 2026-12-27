@@ -43,7 +43,7 @@ void main() {
       await t.pumpAndSettle();
       final row = find
           .byKey(const ValueKey('desktop-summary-row-72067|B-1|2026.12.26'));
-      final boards = find.descendant(of: row, matching: find.text('5板 · 5箱'));
+      final boards = find.descendant(of: row, matching: find.text('5板＋5箱'));
       final boxes = find.descendant(of: row, matching: find.text('205 箱'));
       final looseRow = find
           .byKey(const ValueKey('desktop-summary-row-72068|B-2|2026.12.26'));
@@ -60,7 +60,7 @@ void main() {
       expect(boxes, findsOneWidget);
       expect(t.getTopRight(boards).dx, lessThan(t.getTopLeft(boxes).dx));
       // ignore: avoid_print
-      print('picked=$picked; outer 205 箱 -> 5板 · 5箱');
+      print('picked=$picked; outer 205 箱 -> 5板＋5箱');
       expect(t.takeException(), isNull);
     }
   });
@@ -112,7 +112,7 @@ void main() {
               home: Scaffold(
                   body: DesktopPickingSummary(picked: false, rows: rows))));
           await t.pumpAndSettle();
-          final preparation = quantity == 56 ? '1板 · 16箱' : '1板 · 17箱';
+          final preparation = quantity == 56 ? '1板＋16箱' : '1板＋17箱';
           expect(find.text(preparation), findsOneWidget);
           expect(find.text('$quantity 箱'), findsNWidgets(2));
           await t.ensureVisible(find.text(preparation));

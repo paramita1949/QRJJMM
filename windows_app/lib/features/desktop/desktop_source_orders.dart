@@ -78,7 +78,7 @@ class _SourceLine extends StatelessWidget {
     if (loose == 0) return '$boards板';
     final remainder =
         BoardCalculator.formatLoose(boxes: loose, boxesPerLayer: layerSize);
-    return boards == 0 ? remainder : '$boards板 · $remainder';
+    return boards == 0 ? remainder : '$boards板＋$remainder';
   }
 
   @override
