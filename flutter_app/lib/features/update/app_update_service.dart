@@ -292,22 +292,32 @@ class AppUpdateService {
       {'per_page': '100'},
     );
     final releases = await _getJsonList(uri);
-    final response = releases.firstWhere(
-      (release) =>
-          release['draft'] != true &&
-          release['prerelease'] != true &&
-          (isWindowsDesktop
-              ? (release['tag_name']?.toString().startsWith('windows-v') ??
-                  false)
-              : _releaseApkAsset(release) != null),
-      orElse: () => throw AppUpdateException(
-          isWindowsDesktop ? '发布页中没有可用的 Windows 版本' : '发布页中没有可用的 Android APK'),
-    );
-    final latestVersion = _normalizeVersion(
-      response['tag_name']?.toString().trim().isNotEmpty == true
-          ? response['tag_name'].toString()
-          : response['name']?.toString() ?? '',
-    );
+    final candidates = releases
+        .where(
+          (release) =>
+              release['draft'] != true &&
+              release['prerelease'] != true &&
+              (isWindowsDesktop
+                  ? (release['tag_name']?.toString().startsWith('windows-v') ??
+                      false)
+                  : _releaseApkAsset(release) != null &&
+                      RegExp(r'^\d+(?:\.\d+){1,3}$')
+                          .hasMatch(_releaseVersion(release))),
+        )
+        .toList();
+    if (candidates.isEmpty) {
+      throw AppUpdateException(
+          isWindowsDesktop ? '发布页中没有可用的 Windows 版本' : '发布页中没有可用的 Android APK');
+    }
+    // Release API order is not version order (e.g. 4.9.9 before 4.10.0).
+    // Keep desktop selection unchanged; Android must choose the highest version.
+    final response = isWindowsDesktop
+        ? candidates.first
+        : candidates.reduce((best, next) =>
+            _compareVersions(_releaseVersion(next), _releaseVersion(best)) > 0
+                ? next
+                : best);
+    final latestVersion = _releaseVersion(response);
     final apkAsset = _releaseApkAsset(response) ?? const <String, Object?>{};
 
     return AppUpdateInfo(
@@ -704,6 +714,12 @@ class AppUpdateException implements Exception {
 
   @override
   String toString() => message;
+}
+
+String _releaseVersion(Map<String, Object?> release) {
+  final tag = release['tag_name']?.toString().trim() ?? '';
+  return _normalizeVersion(
+      tag.isNotEmpty ? tag : release['name']?.toString() ?? '');
 }
 
 String _normalizeVersion(String value) {
