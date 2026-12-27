@@ -1366,15 +1366,6 @@ class _OrderCardContent extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             _OrderPickProgress(order: order),
-            if (order.restockSummaryText.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(order.restockSummaryText,
-                  style: const TextStyle(
-                    color: AppTheme.primary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  )),
-            ],
           ],
         ),
       ),
@@ -2070,15 +2061,6 @@ class _OrderSearchResultRow extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (order.restockSummaryText.isNotEmpty) ...[
-                    const SizedBox(height: 5),
-                    Text(order.restockSummaryText,
-                        style: const TextStyle(
-                          color: AppTheme.primary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        )),
-                  ],
                 ],
               ),
             ),

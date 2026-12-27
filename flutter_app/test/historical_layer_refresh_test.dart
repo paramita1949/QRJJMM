@@ -124,8 +124,7 @@ void main() {
                     dateRange: DateTimeRange(start: oldDate, end: oldDate),
                     searchPreferenceStore: _Preferences())));
             await t.pumpAndSettle();
-            expect(find.textContaining('20148 2029.8.11 需1板＋17箱（2层+1箱）'),
-                findsOneWidget);
+            expect(find.textContaining('需1板＋17箱（2层+1箱）'), findsNothing);
             await t.tap(find
                 .byWidgetPredicate((w) => w is Text && w.data == '1699762'));
             await t.pumpAndSettle();
@@ -142,8 +141,7 @@ void main() {
                 find.byKey(const Key('orderHistorySearchField')), '1699762');
             await t.pump(const Duration(milliseconds: 500));
             await t.pumpAndSettle();
-            expect(find.textContaining('20148 2029.8.11 需1板＋17箱（2层+1箱）'),
-                findsOneWidget);
+            expect(find.textContaining('需1板＋17箱（2层+1箱）'), findsNothing);
             await t.tap(find
                 .byWidgetPredicate((w) => w is Text && w.data == '1699762'));
             await t.pumpAndSettle();
