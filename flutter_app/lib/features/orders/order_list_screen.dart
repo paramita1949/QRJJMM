@@ -10,7 +10,6 @@ import 'package:qrscan_flutter/shared/theme/app_theme.dart';
 import 'package:qrscan_flutter/shared/utils/board_calculator.dart';
 import 'package:qrscan_flutter/shared/utils/navigation_refresh.dart';
 import 'package:qrscan_flutter/shared/widgets/delete_confirm_dialog.dart';
-import 'package:qrscan_flutter/shared/widgets/page_title.dart';
 
 class OrderListScreen extends StatefulWidget {
   const OrderListScreen({
@@ -98,68 +97,11 @@ class _OrderListScreenState extends State<OrderListScreen> {
           controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 42),
           children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final actions = Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton.filledTonal(
-                      key: const Key('orderSearchButton'),
-                      tooltip: '搜索订单',
-                      onPressed: _showOrderSearchSheet,
-                      icon: const Icon(Icons.search_rounded),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      key: const Key('newWaybillTopButton'),
-                      tooltip: '新增运单',
-                      onPressed: _openNewWaybill,
-                      style: IconButton.styleFrom(
-                        backgroundColor: const Color(0xFF7A8CA8),
-                        foregroundColor: Colors.white,
-                        hoverColor: const Color(0xFF6E809A),
-                        highlightColor: const Color(0xFF64748E),
-                      ),
-                      icon: const Icon(Icons.playlist_add_rounded),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filledTonal(
-                      tooltip: '日期筛选',
-                      onPressed: _pickDateRange,
-                      icon: const Icon(Icons.calendar_month_outlined),
-                    ),
-                  ],
-                );
-                final dateRangeText = _dateRangeText();
-                final title = PageTitle(
-                  icon: Icons.receipt_long_outlined,
-                  title: '订单信息',
-                  subtitle: dateRangeText == '未完成' ? null : dateRangeText,
-                );
-
-                if (constraints.maxWidth < 520) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      title,
-                      const SizedBox(height: 6),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: actions,
-                      ),
-                    ],
-                  );
-                }
-
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: title),
-                    const SizedBox(width: 8),
-                    actions,
-                  ],
-                );
-              },
+            _OrderPageHeader(
+              dateText: _dateRangeText(),
+              onSearch: _showOrderSearchSheet,
+              onPickDate: _pickDateRange,
+              onCreate: _openNewWaybill,
             ),
             const SizedBox(height: 10),
             _QuickFilterChips(
@@ -977,6 +919,192 @@ enum _OrderQuickFilter {
   pendingOnly,
   exception,
   custom,
+}
+
+class _OrderPageHeader extends StatelessWidget {
+  const _OrderPageHeader({
+    required this.dateText,
+    required this.onSearch,
+    required this.onPickDate,
+    required this.onCreate,
+  });
+
+  final String dateText;
+  final VoidCallback onSearch;
+  final VoidCallback onPickDate;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final titleStyle = Theme.of(context).textTheme.headlineMedium!.copyWith(
+          fontSize: 22,
+          height: 1.2,
+        );
+    final showDate = dateText != '未完成';
+    final title = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: AppTheme.primary,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Icon(Icons.receipt_long_outlined,
+              color: Colors.white, size: 19),
+        ),
+        const SizedBox(width: 8),
+        Flexible(child: Text('订单信息', style: titleStyle)),
+      ],
+    );
+    final search = _OrderHeaderAction(
+      key: const Key('orderSearchButton'),
+      tooltip: '搜索订单',
+      icon: Icons.search_rounded,
+      onPressed: onSearch,
+    );
+    final date = _OrderHeaderAction(
+      key: const Key('orderDateButton'),
+      tooltip: '日期筛选',
+      icon: Icons.calendar_month_outlined,
+      onPressed: onPickDate,
+    );
+    final create = _OrderHeaderAction(
+      key: const Key('newWaybillTopButton'),
+      tooltip: '新增运单',
+      icon: Icons.playlist_add_rounded,
+      onPressed: onCreate,
+      primary: true,
+    );
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final measurement = TextPainter(
+        text: TextSpan(text: '订单信息', style: titleStyle),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      // Badge + title + gaps + three 44px action targets.
+      final inline = constraints.maxWidth >= measurement.width + 196;
+      measurement.dispose();
+      final dateLabel = Text(
+        dateText,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppTheme.textSecondary,
+              fontSize: 13,
+            ),
+      );
+      return Column(
+        key: const Key('orderPageHeader'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: title),
+              const SizedBox(width: 12),
+              if (inline) ...[
+                search,
+                const SizedBox(width: 8),
+                date,
+                const SizedBox(width: 8),
+              ],
+              create,
+            ],
+          ),
+          if (!inline) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: _OrderHeaderAction(
+                    key: const Key('orderSearchButton'),
+                    tooltip: '搜索订单',
+                    icon: Icons.search_rounded,
+                    label: '搜索',
+                    onPressed: onSearch,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _OrderHeaderAction(
+                    key: const Key('orderDateButton'),
+                    tooltip: '日期筛选',
+                    icon: Icons.calendar_month_outlined,
+                    label: '日期',
+                    onPressed: onPickDate,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (showDate) ...[
+            const SizedBox(height: 4),
+            dateLabel,
+          ],
+        ],
+      );
+    });
+  }
+}
+
+class _OrderHeaderAction extends StatelessWidget {
+  const _OrderHeaderAction({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.primary = false,
+    this.label,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool primary;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    if (label != null) {
+      return Tooltip(
+        message: tooltip,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: AppTheme.textSecondary,
+            backgroundColor: Colors.white,
+            minimumSize: const Size(44, 44),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            side: const BorderSide(color: Color(0xFFD5DDEB)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            textStyle: Theme.of(context)
+                .textTheme
+                .labelLarge
+                ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+          onPressed: onPressed,
+          icon: Icon(icon, size: 22),
+          label: Text(label!),
+        ),
+      );
+    }
+    final style = IconButton.styleFrom(
+      minimumSize: const Size(44, 44),
+      maximumSize: const Size(44, 44),
+      padding: const EdgeInsets.all(10),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      foregroundColor: primary ? Colors.white : AppTheme.textSecondary,
+      backgroundColor: primary ? AppTheme.primary : Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+    return IconButton(
+      tooltip: tooltip,
+      style: style,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 24),
+    );
+  }
 }
 
 class _QuickFilterChips extends StatelessWidget {
