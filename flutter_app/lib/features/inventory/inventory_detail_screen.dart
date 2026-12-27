@@ -177,30 +177,10 @@ class _InventoryDetailScreenState extends State<InventoryDetailScreen> {
             const SizedBox(height: 14),
             _TotalCard(totalPieces: _totalPieces),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                TextButton(
-                  onPressed: _cycleInboundUnit,
-                  child: const Text('入库数量',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-                SegmentedButton<InventoryQuantityUnit>(
-                  key: const Key('inventoryInboundUnit'),
-                  showSelectedIcon: false,
-                  segments: InventoryQuantityUnit.values
-                      .map((unit) => ButtonSegment(
-                            value: unit,
-                            label: Text(inventoryQuantityUnitLabel(unit)),
-                          ))
-                      .toList(),
-                  selected: {_inboundUnit},
-                  onSelectionChanged: (units) =>
-                      setState(() => _inboundUnit = units.single),
-                ),
-              ],
+            _InboundUnitSelector(
+              selected: _inboundUnit,
+              onCycle: _cycleInboundUnit,
+              onChanged: (unit) => setState(() => _inboundUnit = unit),
             ),
             const SizedBox(height: 10),
             _FilterBar(
@@ -1288,63 +1268,103 @@ class _InventoryRowCard extends StatelessWidget {
           Text(
               '入库日期：${row.batch.receivedAt == null ? '未填写' : row.batch.receivedAt!.toIso8601String().substring(0, 10)}'),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _InboundQuantityButton(
-                text: '入库数量 ${_inboundQuantity(row, inboundUnit)}',
-                onPressed: onCycleInboundUnit,
-              ),
-              _MetricChip(
-                text: '总数 ${row.totalPieces}',
-                textColor: AppTheme.textPrimary,
-              ),
-              _MetricChip(
-                text: '可用 ${row.availableBoxes}箱',
-                textColor: isLowStock || row.isZeroStock
-                    ? const Color(0xFFB91C1C)
-                    : AppTheme.primary,
-                backgroundColor: isLowStock || row.isZeroStock
-                    ? const Color(0xFFFEE2E2)
-                    : const Color(0xFFF3F6FB),
-              ),
-              if (row.reservedBoxes > 0)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(1);
+              final compact = constraints.maxWidth < 480 || textScale > 1.25;
+              final quantityMetrics = <Widget>[
+                _InboundQuantityButton(
+                  text: '入库数量 ${_inboundQuantity(row, inboundUnit)}',
+                  onPressed: onCycleInboundUnit,
+                ),
                 _MetricChip(
-                  text: '占用 ${row.reservedBoxes}箱',
-                  textColor: const Color(0xFF92400E),
-                  backgroundColor: const Color(0xFFFFF7ED),
+                  text: '总数 ${row.totalPieces}',
+                  textColor: AppTheme.textPrimary,
                 ),
-              if (row.frozenBoxes > 0)
                 _MetricChip(
-                  text: '冻结 ${row.frozenBoxes}箱',
-                  textColor: const Color(0xFF92400E),
-                  backgroundColor: const Color(0xFFFFF7ED),
+                  text: '可用 ${row.availableBoxes}箱',
+                  textColor: isLowStock || row.isZeroStock
+                      ? const Color(0xFFB91C1C)
+                      : AppTheme.primary,
+                  backgroundColor: isLowStock || row.isZeroStock
+                      ? const Color(0xFFFEE2E2)
+                      : const Color(0xFFF3F6FB),
                 ),
-              _MetricChip(text: '现存数量 $boardText'),
-              _MetricChip(
-                text:
-                    '${row.batch.boxesPerBoard}箱/板 · ${row.product.piecesPerBox}件/箱',
-              ),
-              _MetricChip(text: '库位 ${row.batch.location ?? '--'}'),
-              LocationPhotos(
-                  images: decodeLocationPhotos(row.batch.locationImages)),
-              if (row.batch.tsRequired)
-                const _MetricChip(
-                  text: 'TS',
-                  textColor: Color(0xFFB91C1C),
-                  backgroundColor: Color(0xFFFEE2E2),
+                if (row.reservedBoxes > 0)
+                  _MetricChip(
+                    text: '占用 ${row.reservedBoxes}箱',
+                    textColor: const Color(0xFF92400E),
+                    backgroundColor: const Color(0xFFFFF7ED),
+                  ),
+                if (row.frozenBoxes > 0)
+                  _MetricChip(
+                    text: '冻结 ${row.frozenBoxes}箱',
+                    textColor: const Color(0xFF92400E),
+                    backgroundColor: const Color(0xFFFFF7ED),
+                  ),
+              ];
+              final detailMetrics = <Widget>[
+                _MetricChip(text: '现存数量 $boardText'),
+                _MetricChip(
+                  text:
+                      '${row.batch.boxesPerBoard}箱/板 · ${row.product.piecesPerBox}件/箱',
                 ),
-              _MetricChip(
-                text: row.batch.hasShipped ? '已发过' : '未发过',
-                textColor: row.batch.hasShipped
-                    ? const Color(0xFFB91C1C)
-                    : AppTheme.primary,
-                backgroundColor: row.batch.hasShipped
-                    ? const Color(0xFFFEE2E2)
-                    : const Color(0xFFF3F6FB),
-              ),
-            ],
+                _MetricChip(text: '库位 ${row.batch.location ?? '--'}'),
+                LocationPhotos(
+                    images: decodeLocationPhotos(row.batch.locationImages)),
+                if (row.batch.tsRequired)
+                  const _MetricChip(
+                    text: 'TS',
+                    textColor: Color(0xFFB91C1C),
+                    backgroundColor: Color(0xFFFEE2E2),
+                  ),
+                _MetricChip(
+                  text: row.batch.hasShipped ? '已发过' : '未发过',
+                  textColor: row.batch.hasShipped
+                      ? const Color(0xFFB91C1C)
+                      : AppTheme.primary,
+                  backgroundColor: row.batch.hasShipped
+                      ? const Color(0xFFFEE2E2)
+                      : const Color(0xFFF3F6FB),
+                ),
+              ];
+
+              Widget metricWrap(List<Widget> metrics) {
+                if (!compact) {
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: metrics,
+                  );
+                }
+                final columns = textScale > 1.25 ? 1 : 2;
+                final itemWidth = columns == 1
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth - 8) / columns;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: metrics
+                      .map((metric) => SizedBox(
+                            width: itemWidth,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: metric,
+                            ),
+                          ))
+                      .toList(),
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  metricWrap(quantityMetrics),
+                  const SizedBox(height: 8),
+                  metricWrap(detailMetrics),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 10),
           Row(
@@ -1391,6 +1411,80 @@ String _inboundQuantity(InventoryDetailRow row, InventoryQuantityUnit unit) {
     boxesPerBoard: row.batch.boxesPerBoard,
     unit: unit,
   );
+}
+
+class _InboundUnitSelector extends StatelessWidget {
+  const _InboundUnitSelector({
+    required this.selected,
+    required this.onCycle,
+    required this.onChanged,
+  });
+
+  final InventoryQuantityUnit selected;
+  final VoidCallback onCycle;
+  final ValueChanged<InventoryQuantityUnit> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final selector = SegmentedButton<InventoryQuantityUnit>(
+      key: const Key('inventoryInboundUnit'),
+      showSelectedIcon: false,
+      segments: InventoryQuantityUnit.values
+          .map((unit) => ButtonSegment(
+                value: unit,
+                label: Text(inventoryQuantityUnitLabel(unit)),
+              ))
+          .toList(),
+      selected: {selected},
+      onSelectionChanged: (units) => onChanged(units.single),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE1E8F5)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final vertical = constraints.maxWidth < 420;
+          final label = TextButton(
+            onPressed: onCycle,
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.primary,
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              '入库数量',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+          );
+
+          if (vertical) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                label,
+                const SizedBox(height: 6),
+                SizedBox(width: double.infinity, child: selector),
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              SizedBox(width: 82, child: label),
+              const SizedBox(width: 8),
+              Expanded(child: selector),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _InboundQuantityButton extends StatelessWidget {

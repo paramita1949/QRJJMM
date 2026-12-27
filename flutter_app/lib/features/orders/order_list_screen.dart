@@ -98,18 +98,9 @@ class _OrderListScreenState extends State<OrderListScreen> {
           controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 42),
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: PageTitle(
-                    icon: Icons.receipt_long_outlined,
-                    title: '订单信息',
-                    subtitle: _dateRangeText(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Row(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final actions = Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton.filledTonal(
@@ -138,8 +129,36 @@ class _OrderListScreenState extends State<OrderListScreen> {
                       icon: const Icon(Icons.calendar_month_outlined),
                     ),
                   ],
-                ),
-              ],
+                );
+                final title = PageTitle(
+                  icon: Icons.receipt_long_outlined,
+                  title: '订单信息',
+                  subtitle: _dateRangeText(),
+                );
+
+                if (constraints.maxWidth < 520) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: actions,
+                      ),
+                    ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: title),
+                    const SizedBox(width: 8),
+                    actions,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 10),
             _QuickFilterChips(
