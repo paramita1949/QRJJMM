@@ -12,6 +12,7 @@ import 'package:qrscan_flutter/shared/search/search_preference_store.dart';
 import 'package:qrscan_flutter/shared/theme/app_theme.dart';
 import 'package:qrscan_flutter/shared/utils/debug_event_log.dart';
 import 'package:qrscan_flutter/shared/utils/navigation_refresh.dart';
+import 'package:qrscan_flutter/shared/utils/board_calculator.dart';
 import 'package:qrscan_flutter/shared/widgets/page_title.dart';
 
 class OutboundCalendarScreen extends StatefulWidget {
@@ -332,6 +333,7 @@ class _OutboundCalendarScreenState extends State<OutboundCalendarScreen> {
                 ? movement.movementDate
                 : current.latestMovementAt),
         boxesPerBoard: batch.boxesPerBoard,
+        boxesPerLayer: batch.boxesPerLayer ?? product.boxesPerLayer,
         boxes: nextBoxes,
         orderId: movement.orderId,
         waybillNo: order?.waybillNo,
@@ -703,6 +705,8 @@ class _OutboundCalendarScreenState extends State<OutboundCalendarScreen> {
         p.code AS product_code,
         b.actual_batch,
         b.date_batch,
+        MAX(b.boxes_per_board) AS boxes_per_board,
+        MAX(COALESCE(b.boxes_per_layer, p.boxes_per_layer)) AS boxes_per_layer,
         SUM(sm.boxes) AS total_boxes,
         MAX(sm.movement_date) AS movement_date
       FROM stock_movements sm
@@ -732,6 +736,8 @@ class _OutboundCalendarScreenState extends State<OutboundCalendarScreen> {
               actualBatch: row.data['actual_batch']?.toString() ?? '',
               dateBatch: row.data['date_batch']?.toString() ?? '',
               boxes: row.data['total_boxes'] as int? ?? 0,
+              boxesPerBoard: row.data['boxes_per_board'] as int? ?? 0,
+              boxesPerLayer: row.data['boxes_per_layer'] as int?,
               movementDate: _parseSqlDateTime(row.data['movement_date']),
             ))
         .where((row) => row.orderId > 0)
@@ -872,6 +878,7 @@ class _OutboundRow {
     required this.outboundDate,
     required this.latestMovementAt,
     required this.boxesPerBoard,
+    this.boxesPerLayer,
     required this.boxes,
     required this.orderId,
     required this.waybillNo,
@@ -884,6 +891,7 @@ class _OutboundRow {
   final DateTime outboundDate;
   final DateTime latestMovementAt;
   final int boxesPerBoard;
+  final int? boxesPerLayer;
   final int boxes;
   final int? orderId;
   final String? waybillNo;
@@ -1288,6 +1296,8 @@ class _OutboundSearchRow {
     required this.actualBatch,
     required this.dateBatch,
     required this.boxes,
+    required this.boxesPerBoard,
+    this.boxesPerLayer,
     required this.movementDate,
   });
 
@@ -1298,6 +1308,8 @@ class _OutboundSearchRow {
   final String actualBatch;
   final String dateBatch;
   final int boxes;
+  final int boxesPerBoard;
+  final int? boxesPerLayer;
   final DateTime movementDate;
 }
 
@@ -1550,6 +1562,15 @@ class _OutboundSearchPanel extends StatelessWidget {
   }
 }
 
+String _outboundQuantity(int boxes, int boxesPerBoard, int? boxesPerLayer) {
+  if (boxesPerBoard <= 0) return '$boxes箱';
+  return BoardCalculator.formatQuantity(
+    boxes: boxes,
+    boxesPerBoard: boxesPerBoard,
+    boxesPerLayer: boxesPerLayer,
+  );
+}
+
 class _OutboundSearchResultCard extends StatelessWidget {
   const _OutboundSearchResultCard({
     required this.rows,
@@ -1697,7 +1718,7 @@ class _OutboundSearchResultCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 3),
       child: Text(
-        '运单 ${row.waybillNo} · ${row.merchantName} · ${row.boxes}箱 · ${_formatDate(row.movementDate)}',
+        '运单 ${row.waybillNo} · ${row.merchantName} · ${_outboundQuantity(row.boxes, row.boxesPerBoard, row.boxesPerLayer)} · ${_formatDate(row.movementDate)}',
         style: const TextStyle(
           color: AppTheme.textSecondary,
           fontSize: 12,
@@ -2052,8 +2073,7 @@ class _OutboundDetailCard extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (group.merchantName != null &&
-                  group.merchantName!.isNotEmpty)
+              if (group.merchantName != null && group.merchantName!.isNotEmpty)
                 Text.rich(
                   TextSpan(
                     text: group.merchantName!,
@@ -2100,35 +2120,33 @@ class _OutboundDetailCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                style: const TextStyle(
-                  color: AppTheme.textPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-                children: [
-                  TextSpan(text: '${row.productCode} · '),
-                  ..._batchCodeSpans(
-                    row.actualBatch,
-                    variants:
-                        batchCodesByKey[productDateKey] ?? const <String>[],
-                    highlightDifferences:
-                        duplicateBatchKeys.contains(productDateKey),
-                  ),
-                  TextSpan(text: ' · ${row.dateBatch}'),
-                ],
+          Text.rich(
+            TextSpan(
+              style: const TextStyle(
+                color: AppTheme.textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              children: [
+                TextSpan(text: '${row.productCode} · '),
+                ..._batchCodeSpans(
+                  row.actualBatch,
+                  variants: batchCodesByKey[productDateKey] ?? const <String>[],
+                  highlightDifferences:
+                      duplicateBatchKeys.contains(productDateKey),
+                ),
+                TextSpan(text: ' · ${row.dateBatch}'),
+              ],
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(height: 4),
           Text(
-            '${row.boxes}箱',
+            _outboundQuantity(row.boxes, row.boxesPerBoard, row.boxesPerLayer),
             textAlign: TextAlign.right,
             style: const TextStyle(
               color: AppTheme.primary,

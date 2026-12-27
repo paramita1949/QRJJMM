@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Variable;
 import 'package:qrscan_flutter/data/location_photos.dart';
 import 'package:qrscan_flutter/shared/widgets/location_photos.dart';
 import 'package:flutter/material.dart';
@@ -40,6 +43,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen>
   late final bool _ownsDatabase;
   late final ScrollController _scrollController;
   late Future<_OrderDetailViewData> _detailFuture;
+  StreamSubscription<Object?>? _packagingChanges;
 
   @override
   void initState() {
@@ -52,11 +56,34 @@ class _OrderDetailScreenState extends State<OrderDetailScreen>
     _productDao = ProductDao(_database);
     _completionService = OrderCompletionService(_database);
     _detailFuture = _loadDetail();
+    _packagingChanges = _database
+        .customSelect(
+          '''
+      SELECT b.id, b.boxes_per_board, b.boxes_per_layer,
+             p.boxes_per_layer AS product_boxes_per_layer
+      FROM order_items oi
+      INNER JOIN batches b ON b.id = oi.batch_id
+      INNER JOIN products p ON p.id = oi.product_id
+      WHERE oi.order_id = ?
+      ''',
+          variables: [Variable.withInt(widget.orderId)],
+          readsFrom: {
+            _database.orderItems,
+            _database.batches,
+            _database.products
+          },
+        )
+        .watch()
+        .skip(1)
+        .listen((_) {
+          if (mounted) unawaited(_refreshDetail());
+        });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _packagingChanges?.cancel();
     _scrollController.dispose();
     if (_ownsDatabase) {
       _database.close();

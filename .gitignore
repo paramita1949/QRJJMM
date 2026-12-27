@@ -74,6 +74,7 @@ flutter_app/test/*
 !flutter_app/test/layer_picking_mobile_test.dart
 !flutter_app/test/inventory_inbound_main_test.dart
 !flutter_app/test/inventory_quantity_display_test.dart
+!flutter_app/test/historical_layer_refresh_test.dart
 !flutter_app/test/security_gate_test.dart
 !flutter_app/test/secure_transfer_integration_test.dart
 !flutter_app/test/cloud_download_isolation_test.dart
