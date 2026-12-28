@@ -1185,7 +1185,7 @@ class _InventoryRowCard extends StatelessWidget {
     final boardText = BoardCalculator.formatQuantity(
       boxes: row.currentBoxes,
       boxesPerBoard: row.batch.boxesPerBoard,
-      boxesPerLayer: row.batch.boxesPerLayer ?? row.product.boxesPerLayer,
+      boxesPerLayer: row.batch.boxesPerLayer,
     );
     final lowStockThreshold = row.batch.boxesPerBoard * 10;
     final isLowStock =

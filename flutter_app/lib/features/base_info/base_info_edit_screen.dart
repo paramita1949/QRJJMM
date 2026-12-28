@@ -493,8 +493,6 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
           code: code,
           name: _productNameController.text.trim(),
           boxesPerBoard: int.parse(_boxesPerBoardController.text),
-          boxesPerLayer:
-              Value(int.tryParse(_boxesPerLayerController.text.trim())),
           piecesPerBox: piecesPerBox,
         );
         await _productDao.createBatch(
@@ -575,6 +573,8 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
     Product product, {
     bool force = false,
   }) async {
+    // A product selection must not copy another batch's stacking pattern.
+    if (force && !_isEditing) _boxesPerLayerController.clear();
     final shouldFillBoxesPerBoard =
         force || _boxesPerBoardController.text.trim().isEmpty;
     final shouldFillPiecesPerBox =
@@ -591,13 +591,6 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
       final boxesPerBoard =
           batches.isEmpty ? product.boxesPerBoard : batches.first.boxesPerBoard;
       _boxesPerBoardController.text = boxesPerBoard.toString();
-    }
-    if (force || _boxesPerLayerController.text.trim().isEmpty) {
-      _boxesPerLayerController.text = (batches.isEmpty
-                  ? product.boxesPerLayer
-                  : (batches.first.boxesPerLayer ?? product.boxesPerLayer))
-              ?.toString() ??
-          '';
     }
     if (shouldFillPiecesPerBox) {
       _piecesPerBoxController.text = product.piecesPerBox.toString();
@@ -669,10 +662,7 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
     _stockPiecesController.text =
         (entry.currentBoxes * entry.product.piecesPerBox).toString();
     _boxesPerBoardController.text = entry.batch.boxesPerBoard.toString();
-    _boxesPerLayerController.text =
-        (entry.batch.boxesPerLayer ?? entry.product.boxesPerLayer)
-                ?.toString() ??
-            '';
+    _boxesPerLayerController.text = entry.batch.boxesPerLayer?.toString() ?? '';
     _piecesPerBoxController.text = entry.product.piecesPerBox.toString();
     _locationController.text = entry.batch.location ?? '';
     _locationImages = decodeLocationPhotos(entry.batch.locationImages);
@@ -836,9 +826,7 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
     _frozenBoxesController.clear();
     _remarkController.clear();
     _boxesPerBoardController.clear();
-    if (!continueSameProduct) {
-      _boxesPerLayerController.clear();
-    }
+    _boxesPerLayerController.clear();
     if (!continueSameProduct) {
       _tsRequired = false;
     }

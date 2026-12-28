@@ -59,8 +59,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen>
     _packagingChanges = _database
         .customSelect(
           '''
-      SELECT b.id, b.boxes_per_board, b.boxes_per_layer,
-             p.boxes_per_layer AS product_boxes_per_layer
+      SELECT b.id, b.boxes_per_board, b.boxes_per_layer
       FROM order_items oi
       INNER JOIN batches b ON b.id = oi.batch_id
       INNER JOIN products p ON p.id = oi.product_id
@@ -1048,12 +1047,12 @@ class _LineCard extends StatelessWidget {
     final boardText = BoardCalculator.formatQuantity(
       boxes: line.item.boxes,
       boxesPerBoard: line.batch.boxesPerBoard,
-      boxesPerLayer: line.batch.boxesPerLayer ?? line.product.boxesPerLayer,
+      boxesPerLayer: line.batch.boxesPerLayer,
     );
     final remainText = BoardCalculator.format(
       boxes: line.availableAfterReserveBoxes,
       boxesPerBoard: line.batch.boxesPerBoard,
-      boxesPerLayer: line.batch.boxesPerLayer ?? line.product.boxesPerLayer,
+      boxesPerLayer: line.batch.boxesPerLayer,
     );
     final lowStockThresholdBoxes = line.batch.boxesPerBoard * 10;
     final isLowStock = line.availableAfterReserveBoxes < lowStockThresholdBoxes;

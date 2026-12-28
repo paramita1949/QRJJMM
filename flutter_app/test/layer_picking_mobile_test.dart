@@ -58,6 +58,7 @@ void main() {
         final batch = await products.createBatch(
             productId: product,
             actualBatch: 'B',
+            boxesPerLayer: Value(fixture.$3),
             dateBatch: '2026.12.26',
             initialBoxes: 100);
         if (fixture.$4 != null) {
@@ -144,6 +145,7 @@ void main() {
       final batch = await products.createBatch(
           productId: product,
           actualBatch: 'M',
+          boxesPerLayer: const Value(8),
           dateBatch: '2026.12.26',
           initialBoxes: 100);
       for (final entry in [('甲商家', 17), ('乙商家', 40)]) {
@@ -215,6 +217,7 @@ void main() {
           final batch = await products.createBatch(
               productId: product,
               actualBatch: 'LAYER-A',
+              boxesPerLayer: const Value(8),
               dateBatch: '2026.12.26',
               initialBoxes: 100);
           final orders = OrderDao(db);

@@ -333,7 +333,7 @@ class _OutboundCalendarScreenState extends State<OutboundCalendarScreen> {
                 ? movement.movementDate
                 : current.latestMovementAt),
         boxesPerBoard: batch.boxesPerBoard,
-        boxesPerLayer: batch.boxesPerLayer ?? product.boxesPerLayer,
+        boxesPerLayer: batch.boxesPerLayer,
         boxes: nextBoxes,
         orderId: movement.orderId,
         waybillNo: order?.waybillNo,
@@ -706,7 +706,7 @@ class _OutboundCalendarScreenState extends State<OutboundCalendarScreen> {
         b.actual_batch,
         b.date_batch,
         MAX(b.boxes_per_board) AS boxes_per_board,
-        MAX(COALESCE(b.boxes_per_layer, p.boxes_per_layer)) AS boxes_per_layer,
+        MAX(b.boxes_per_layer) AS boxes_per_layer,
         SUM(sm.boxes) AS total_boxes,
         MAX(sm.movement_date) AS movement_date
       FROM stock_movements sm
@@ -714,7 +714,7 @@ class _OutboundCalendarScreenState extends State<OutboundCalendarScreen> {
       INNER JOIN batches b ON b.id = sm.batch_id
       INNER JOIN products p ON p.id = b.product_id
       WHERE ${where.join(' AND ')}
-      GROUP BY o.id, o.waybill_no, o.merchant_name, p.code, b.actual_batch, b.date_batch
+      GROUP BY b.id, o.id, o.waybill_no, o.merchant_name, p.code, b.actual_batch, b.date_batch
       ORDER BY movement_date DESC, o.waybill_no ASC
       LIMIT 200
       ''',

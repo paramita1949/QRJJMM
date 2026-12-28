@@ -48,9 +48,10 @@ void main() {
                   actualBatch: 'FBLAFEX',
                   dateBatch: '2029.8.11',
                   initialBoxes: 100);
-              // Null batch spec uses the product fallback; override has priority.
-              await (db.update(db.batches)..where((v) => v.id.equals(b)))
-                  .write(BatchesCompanion(boxesPerLayer: Value(fixture.$4)));
+              // Layer specification is explicitly stored on each batch.
+              await (db.update(db.batches)..where((v) => v.id.equals(b))).write(
+                  BatchesCompanion(
+                      boxesPerLayer: Value(fixture.$4 ?? fixture.$3)));
               final order = await orders.createOrder(
                   waybillNo: '1699762',
                   merchantName: '图源日用',
@@ -149,7 +150,7 @@ void main() {
         expect(after!.currentBoxes, current);
         expect(after.batch.initialBoxes, 100);
         expect(after.batch.boxesPerLayer, 8);
-        expect(after.product.boxesPerLayer, 8);
+        expect(after.product.boxesPerLayer, isNull);
         expect(await db.select(db.stockMovements).get(), movements);
         expect(t.takeException(), isNull);
         await t.pumpWidget(const SizedBox.shrink());
@@ -178,6 +179,7 @@ void main() {
         final b = await dao.createBatch(
             productId: p,
             actualBatch: 'LAYER-B',
+            boxesPerLayer: const Value(8),
             dateBatch: '2026.12.26',
             initialBoxes: 100);
         Widget app(Widget child) => MaterialApp(

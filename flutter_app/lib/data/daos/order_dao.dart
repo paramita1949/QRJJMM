@@ -942,14 +942,14 @@ class OrderDao {
         b.date_batch AS date_batch,
         b.location AS location,
         SUM(oi.boxes) AS total_boxes,
-        MAX(COALESCE(b.boxes_per_layer, p.boxes_per_layer)) AS boxes_per_layer,
+        MAX(b.boxes_per_layer) AS boxes_per_layer,
         MAX(b.boxes_per_board) AS boxes_per_board
       FROM order_items oi
       INNER JOIN orders o ON o.id = oi.order_id
       INNER JOIN products p ON p.id = oi.product_id
       INNER JOIN batches b ON b.id = oi.batch_id
       $whereSql
-      GROUP BY p.code, b.actual_batch, b.date_batch
+      GROUP BY b.id, p.code, b.actual_batch, b.date_batch
       ORDER BY p.code ASC, b.date_batch ASC, b.actual_batch ASC
       ''',
           variables: vars,
@@ -1072,7 +1072,7 @@ class OrderDao {
           WHERE all_oi.order_id = o.id
         ) AS batch_count,
         SUM(oi.boxes) AS total_boxes,
-        MAX(COALESCE(b.boxes_per_layer, p.boxes_per_layer)) AS boxes_per_layer,
+        MAX(b.boxes_per_layer) AS boxes_per_layer,
         MAX(b.boxes_per_board) AS boxes_per_board,
         SUM(CASE WHEN oi.is_picked = 1 THEN 1 ELSE 0 END) AS picked_line_count,
         COUNT(*) AS line_count
@@ -1081,7 +1081,7 @@ class OrderDao {
       INNER JOIN products p ON p.id = oi.product_id
       INNER JOIN batches b ON b.id = oi.batch_id
       WHERE ${where.join(' AND ')}
-      GROUP BY o.id, o.waybill_no, o.scanner_gun, o.merchant_name, o.order_date, o.status
+      GROUP BY b.id, o.id, o.waybill_no, o.scanner_gun, o.merchant_name, o.order_date, o.status
       ORDER BY o.order_date DESC, o.created_at DESC
       ''',
           variables: vars,
@@ -1556,14 +1556,14 @@ class OrderDao {
       if (product == null || batch == null || item.boxesPerBoard <= 0) {
         continue;
       }
-      final key = '${product.code}|${batch.dateBatch}';
+      final key = '${product.code}|${batch.dateBatch}|${batch.id}';
       boxesByProductDate.update(
         key,
         (value) => value.add(boxes: item.boxes),
         ifAbsent: () => _RestockBoxesAccumulator(
           totalBoxes: item.boxes,
           boxesPerBoard: item.boxesPerBoard,
-          boxesPerLayer: batch.boxesPerLayer ?? product.boxesPerLayer,
+          boxesPerLayer: batch.boxesPerLayer,
         ),
       );
     }
