@@ -875,6 +875,13 @@ class OrderDao {
           hasTsRequired: stats?.hasTsRequired ?? false,
           hasException: stats?.hasException ?? false,
           locationsText: stats?.locationsText ?? '',
+          batchPickingProgress: _batchPickingProgress(
+            orderItems:
+                items.where((item) => item.orderId == order.id).toList(),
+            productsById: productsById,
+            batchesById: batchById,
+            status: order.status,
+          ),
           restockSummaryText: _restockSummaryText(
             orderItems:
                 items.where((item) => item.orderId == order.id).toList(),
@@ -1395,6 +1402,13 @@ class OrderDao {
           hasTsRequired: stats?.hasTsRequired ?? false,
           hasException: stats?.hasException ?? false,
           locationsText: stats?.locationsText ?? '',
+          batchPickingProgress: _batchPickingProgress(
+            orderItems:
+                items.where((item) => item.orderId == order.id).toList(),
+            productsById: productsById,
+            batchesById: batchById,
+            status: order.status,
+          ),
           restockSummaryText: _restockSummaryText(
             orderItems:
                 items.where((item) => item.orderId == order.id).toList(),
@@ -1544,6 +1558,35 @@ class OrderDao {
     return query;
   }
 
+  List<OrderBatchPickingProgress> _batchPickingProgress({
+    required List<OrderItem> orderItems,
+    required Map<int, Product> productsById,
+    required Map<int, BatchRecord> batchesById,
+    required OrderStatus status,
+  }) {
+    final grouped = <int, List<OrderItem>>{};
+    final sorted = orderItems.toList()..sort((a, b) => a.id.compareTo(b.id));
+    for (final item in sorted) {
+      (grouped[item.batchId] ??= []).add(item);
+    }
+    final complete = status == OrderStatus.done || status == OrderStatus.picked;
+    return [
+      for (final entry in grouped.entries)
+        if (batchesById[entry.key] != null &&
+            productsById[entry.value.first.productId] != null)
+          OrderBatchPickingProgress(
+            batchId: entry.key,
+            productCode: productsById[entry.value.first.productId]!.code,
+            actualBatch: batchesById[entry.key]!.actualBatch,
+            requiresTs: batchesById[entry.key]!.tsRequired,
+            totalItems: entry.value.length,
+            pickedItems: complete
+                ? entry.value.length
+                : entry.value.where((item) => item.isPicked).length,
+          ),
+    ];
+  }
+
   String _restockSummaryText({
     required List<OrderItem> orderItems,
     required Map<int, Product> productsById,
@@ -1652,6 +1695,21 @@ class DuplicateWaybillNoException implements Exception {
   }
 }
 
+class OrderBatchPickingProgress {
+  const OrderBatchPickingProgress({
+    required this.batchId,
+    required this.productCode,
+    required this.actualBatch,
+    required this.requiresTs,
+    required this.pickedItems,
+    required this.totalItems,
+  });
+  final int batchId, pickedItems, totalItems;
+  final String productCode, actualBatch;
+  final bool requiresTs;
+  double get fraction => totalItems == 0 ? 0 : pickedItems / totalItems;
+}
+
 class OrderSummary {
   const OrderSummary({
     required this.id,
@@ -1667,6 +1725,7 @@ class OrderSummary {
     required this.hasException,
     required this.locationsText,
     required this.restockSummaryText,
+    this.batchPickingProgress = const [],
   });
 
   final int id;
@@ -1682,6 +1741,7 @@ class OrderSummary {
   final bool hasException;
   final String locationsText;
   final String restockSummaryText;
+  final List<OrderBatchPickingProgress> batchPickingProgress;
 
   String get dateText =>
       '${orderDate.year}.${orderDate.month}.${orderDate.day}';

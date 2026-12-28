@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:qrscan_flutter/data/app_database.dart';
@@ -1499,7 +1500,6 @@ class _OrderCardContent extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (order.hasTsRequired) const _TsPill(),
                 if (order.hasException) const _ExceptionPill(),
                 if (order.itemCount == 1 && order.locationsText.isNotEmpty)
                   Text(
@@ -1513,7 +1513,7 @@ class _OrderCardContent extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            _OrderPickProgress(order: order),
+            OrderPickProgress(order: order),
           ],
         ),
       ),
@@ -1537,19 +1537,6 @@ class _EmptyOrders extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _TsPill extends StatelessWidget {
-  const _TsPill();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _SmallInfoPill(
-      text: 'TS',
-      textColor: Color(0xFFDC2626),
-      backgroundColor: Color(0x1FDC2626),
     );
   }
 }
@@ -2746,44 +2733,71 @@ _StatusMeta _restockLineStatusMeta(OrderRestockWaybillLine line) {
   return _statusMeta(OrderStatus.pending);
 }
 
-class _OrderPickProgress extends StatelessWidget {
-  const _OrderPickProgress({required this.order});
+class OrderPickProgress extends StatelessWidget {
+  const OrderPickProgress({super.key, required this.order});
 
   final OrderSummary order;
 
   @override
   Widget build(BuildContext context) {
-    final total = order.itemCount;
-    final picked =
-        (order.status == OrderStatus.done || order.status == OrderStatus.picked)
-            ? total
-            : order.pickedItemCount.clamp(0, total);
-    final progress = total <= 0 ? 0.0 : picked / total;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '拣货进度 $picked/$total',
-          style: const TextStyle(
-            color: AppTheme.textSecondary,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
-            minHeight: 6,
-            value: progress,
-            backgroundColor: const Color(0xFFE5E7EB),
-            valueColor: AlwaysStoppedAnimation<Color>(
-              progress >= 1 ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
-            ),
-          ),
-        ),
-      ],
-    );
+    final batches = order.batchPickingProgress;
+    const labelStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.w700);
+    String label(OrderBatchPickingProgress batch) =>
+        batch.productCode + (batch.requiresTs ? ' · TS' : '');
+    Widget bar(double value, String semantics) => LinearProgressIndicator(
+        minHeight: 6,
+        value: value,
+        borderRadius: BorderRadius.circular(3),
+        backgroundColor: const Color(0xFFE5E7EB),
+        color: value >= 1 ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+        semanticsLabel: semantics);
+    return LayoutBuilder(
+        key: ValueKey('mobile-order-progress-${order.id}'),
+        builder: (context, bounds) {
+          if (batches.isEmpty) return bar(0, '暂无商品，暂无拣货进度');
+          var minWidth = 0.0;
+          for (final batch in batches) {
+            final painter = TextPainter(
+                text: TextSpan(text: label(batch), style: labelStyle),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context))
+              ..layout();
+            minWidth = math.max(minWidth, painter.width + 2);
+            painter.dispose();
+          }
+          final perRow =
+              math.max(1, ((bounds.maxWidth + 4) / (minWidth + 4)).floor());
+          return Column(mainAxisSize: MainAxisSize.min, children: [
+            for (var start = 0; start < batches.length; start += perRow) ...[
+              if (start > 0) const SizedBox(height: 6),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                for (var i = start;
+                    i < math.min(start + perRow, batches.length);
+                    i++) ...[
+                  if (i > start) const SizedBox(width: 4),
+                  Expanded(
+                      child: Tooltip(
+                          key: ValueKey(
+                              'mobile-order-batch-${batches[i].batchId}'),
+                          message:
+                              '${label(batches[i])} · 批号 ${batches[i].actualBatch} · 已拣 ${batches[i].pickedItems} 项，共 ${batches[i].totalItems} 项',
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                            Text(label(batches[i]),
+                                textAlign: TextAlign.center,
+                                style: labelStyle.copyWith(
+                                    color: batches[i].requiresTs
+                                        ? const Color(0xFF2563EB)
+                                        : AppTheme.textSecondary)),
+                            const SizedBox(height: 3),
+                            bar(batches[i].fraction,
+                                '产品码 ${batches[i].productCode}，批号 ${batches[i].actualBatch}${batches[i].requiresTs ? '，TS' : ''} 拣货进度'),
+                          ]))),
+                ],
+              ]),
+            ],
+          ]);
+        });
   }
 }
 
