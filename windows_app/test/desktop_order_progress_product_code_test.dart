@@ -23,6 +23,30 @@ void main() {
               DesktopOrderBatchProgress(i, 'B-$i', i != 0, i % 3, 2,
                   productCode: i == 0 ? '20148' : '72067'),
           ];
+          var layoutWidth = width;
+          if (width == 220 && scale == 1 && count == 4) {
+            // Construct a genuine 3+1 fixture for either the real capture font
+            // or Flutter's wider CI placeholder font. Keep all geometry checks.
+            double measure(String text, TextStyle style) {
+              final painter = TextPainter(
+                  text: TextSpan(text: text, style: style),
+                  textDirection: TextDirection.ltr,
+                  textScaler: TextScaler.linear(scale))
+                ..layout();
+              final result = painter.width;
+              painter.dispose();
+              return result;
+            }
+
+            final label = desktopCaptureTheme.textTheme.labelSmall!
+                .copyWith(fontWeight: FontWeight.w700);
+            final minimum = measure('72067 · TS', label) + 2;
+            final counter = measure(
+                '$count',
+                desktopCaptureTheme.textTheme.labelMedium!
+                    .copyWith(fontWeight: FontWeight.w700));
+            layoutWidth = minimum * 3 + 8 + counter + 8 + 1;
+          }
           await t.pumpWidget(captureUi(MaterialApp(
               theme: desktopCaptureTheme,
               builder: (context, child) => MediaQuery(
@@ -33,7 +57,7 @@ void main() {
                   body: Align(
                       alignment: Alignment.topLeft,
                       child: SizedBox(
-                          width: width,
+                          width: layoutWidth,
                           child: DesktopOrderBatchTrack(batches: batches)))))));
           await t.pumpAndSettle();
           final rectangles = <Rect>[];
@@ -69,7 +93,8 @@ void main() {
                   .left,
               greaterThan(firstRow.last.right));
           expect(t.takeException(), isNull);
-          print('WRAP_COLUMNS width=$width scale=$scale batches=$count '
+          print(
+              'WRAP_COLUMNS width=$width layoutWidth=$layoutWidth scale=$scale batches=$count '
               'columns=$columns tail=${lastRow.length} '
               'firstWidth=${rectangles.first.width} tailWidth=${rectangles.last.width} '
               'firstLeft=${rectangles.first.left} tailLeft=${lastRow.first.left}');
