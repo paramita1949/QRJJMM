@@ -73,6 +73,27 @@ class DesktopInlineSourceOrders extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final secondary = theme.textTheme.bodySmall;
+    final scaler = MediaQuery.textScalerOf(context);
+    var scannerTextWidth = 0.0;
+    for (final gun in [
+      '4号',
+      ...row.sources.map((s) => s.scannerGun?.trim() ?? '')
+    ]) {
+      final painter = TextPainter(
+          text: TextSpan(text: gun, style: secondary),
+          textDirection: Directionality.of(context),
+          textScaler: scaler)
+        ..layout();
+      scannerTextWidth = math.max(scannerTextWidth, painter.width);
+      painter.dispose();
+    }
+    final scannerSize = Size(
+        19 + scannerTextWidth,
+        math.max(
+            20,
+            scaler.scale(
+                (secondary?.fontSize ?? 14) * (secondary?.height ?? 1.4))));
     return Material(
       color: theme.colorScheme.surfaceContainerLow,
       child: Padding(
@@ -99,7 +120,10 @@ class DesktopInlineSourceOrders extends StatelessWidget {
                   ? null
                   : () => onOpenOrder!(source.orderId),
               title: _SourceLine(
-                  source: source, picked: picked, showLayers: showLayers),
+                  source: source,
+                  picked: picked,
+                  showLayers: showLayers,
+                  scannerSize: scannerSize),
             ),
           ],
           if (row.sources.isEmpty) const Text('当前查询范围内没有来源订单'),
@@ -111,9 +135,13 @@ class DesktopInlineSourceOrders extends StatelessWidget {
 
 class _SourceLine extends StatelessWidget {
   const _SourceLine(
-      {required this.source, required this.picked, required this.showLayers});
+      {required this.source,
+      required this.picked,
+      required this.showLayers,
+      required this.scannerSize});
 
   final DesktopPickingSource source;
+  final Size scannerSize;
   final bool picked, showLayers;
 
   String _breakdown() {
@@ -160,15 +188,19 @@ class _SourceLine extends StatelessWidget {
         children: [
           Text(source.waybill, style: secondary),
           Text(desktopDate(source.date), style: secondary),
-          if (gun.isNotEmpty)
-            Tooltip(
-                message: '扫码枪 $gun',
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.qr_code_scanner_rounded,
-                      size: 15, color: colors.onSurfaceVariant),
-                  const SizedBox(width: 4),
-                  Flexible(child: Text(gun, style: secondary)),
-                ])),
+          SizedBox.fromSize(
+              size: scannerSize,
+              // Preserve the scanner column without inventing a missing gun.
+              child: gun.isEmpty
+                  ? null
+                  : Tooltip(
+                      message: '扫码枪 $gun',
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.qr_code_scanner_rounded,
+                            size: 15, color: colors.onSurfaceVariant),
+                        const SizedBox(width: 4),
+                        Flexible(child: Text(gun, style: secondary)),
+                      ]))),
           DesktopStatusBadge(status: source.status),
         ]);
     return LayoutBuilder(builder: (context, bounds) {
