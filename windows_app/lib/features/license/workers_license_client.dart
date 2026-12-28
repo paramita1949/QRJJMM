@@ -60,6 +60,10 @@ class WorkersLicenseClient {
   final String product;
   final String issuer;
   final String audience;
+  static const _clockTolerance = Duration(minutes: 5);
+  DateTime? _lastObservedAt;
+  DateTime? _clockAnchor;
+  final _elapsed = Stopwatch()..start();
 
   Future<WorkersLicenseState> activate(
     String licenseKey, {
@@ -93,8 +97,14 @@ class WorkersLicenseClient {
     final dueAt = DateTime.parse(claims.issuedAt).add(
       Duration(days: stored.revalidateAfterDays),
     );
-    if (_clock().toUtc().isBefore(dueAt)) {
-      return stored;
+    // The unsigned refresh interval is only a network hint, never an access grant.
+    final verified = _state(
+        claims, stored.token, stored.deviceId, stored.revalidateAfterDays);
+    _save(verified);
+    final current = _now();
+    if (current.isBefore(dueAt) &&
+        current.isBefore(DateTime.parse(claims.offlineValidUntil))) {
+      return checkCached();
     }
     try {
       final data = await _request('/api/v1/licenses/validate', {
@@ -112,12 +122,43 @@ class WorkersLicenseClient {
       _save(state);
       return state;
     } on WorkersLicenseException catch (error) {
-      if ((error.code == 'network' || error.code == 'server_error') &&
-          _clock().toUtc().isBefore(DateTime.parse(claims.offlineValidUntil))) {
-        return stored;
+      if (error.code == 'network' || error.code == 'server_error') {
+        // Recheck at the time of return, including time spent on the request.
+        return checkCached();
       }
       rethrow;
     }
+  }
+
+  /// Validate local access synchronously, independently of refresh scheduling.
+  WorkersLicenseState checkCached() {
+    final stored = _read();
+    if (stored == null) {
+      throw const WorkersLicenseException('activation_required');
+    }
+    final claims = _verifyToken(stored.token, stored.deviceId);
+    final state = _state(
+        claims, stored.token, stored.deviceId, stored.revalidateAfterDays);
+    _save(state);
+    return state;
+  }
+
+  DateTime _now() {
+    final wall = _clock().toUtc();
+    var minimum = _lastObservedAt;
+    final anchor = _clockAnchor;
+    if (anchor != null) {
+      final monotonic = anchor.add(_elapsed.elapsed);
+      if (minimum == null || monotonic.isAfter(minimum)) minimum = monotonic;
+    }
+    if (minimum != null && wall.add(_clockTolerance).isBefore(minimum)) {
+      throw const WorkersLicenseException('clock_rollback');
+    }
+    final current = minimum != null && wall.isBefore(minimum) ? minimum : wall;
+    _lastObservedAt = current;
+    _clockAnchor = current;
+    _elapsed.reset();
+    return current;
   }
 
   Future<void> deactivate() async {
@@ -201,13 +242,23 @@ class WorkersLicenseClient {
       if (generation != null && (generation is! int || generation < 1)) {
         throw const WorkersLicenseException('token_mismatch');
       }
-      final now = _clock().toUtc();
+      final now = _now();
+      final issued = _date(claims['issuedAt']);
+      final offlineUntil = _date(claims['offlineValidUntil']);
+      if (issued.isAfter(now.add(_clockTolerance))) {
+        throw const WorkersLicenseException('clock_rollback');
+      }
+      if (offlineUntil.isBefore(issued)) {
+        throw const WorkersLicenseException('token_mismatch');
+      }
       final expiry = claims['expiresAt'];
+      if (expiry != null && offlineUntil.isAfter(_date(expiry))) {
+        throw const WorkersLicenseException('token_mismatch');
+      }
       if (expiry != null && !_date(expiry).isAfter(now)) {
         throw const WorkersLicenseException('expired');
       }
-      if (!allowOfflineExpired &&
-          !_date(claims['offlineValidUntil']).isAfter(now)) {
+      if (!allowOfflineExpired && !offlineUntil.isAfter(now)) {
         throw const WorkersLicenseException('offline_expired');
       }
       final entitlements = _stringList(claims['entitlements']);
@@ -306,6 +357,7 @@ class WorkersLicenseClient {
         expiresAt: claims.expiresAt,
         entitlements: claims.entitlements,
         revalidateAfterDays: revalidateAfterDays,
+        lastObservedAt: _now().toIso8601String(),
       );
 
   WorkersLicenseState? _read() {
@@ -313,6 +365,13 @@ class WorkersLicenseClient {
     if (value == null || value.isEmpty) return null;
     try {
       final data = _jsonObject(utf8.encode(value));
+      final observed = data['lastObservedAt'];
+      if (observed != null) {
+        final previous = _date(observed);
+        if (_lastObservedAt == null || previous.isAfter(_lastObservedAt!)) {
+          _lastObservedAt = previous;
+        }
+      }
       return WorkersLicenseState(
         licenseId: _string(data['licenseId']),
         token: _string(data['token']),
@@ -323,6 +382,7 @@ class WorkersLicenseClient {
             data['expiresAt'] == null ? null : _string(data['expiresAt']),
         entitlements: _stringList(data['entitlements']),
         revalidateAfterDays: _int(data['revalidateAfterDays']),
+        lastObservedAt: observed == null ? null : _string(observed),
       );
     } on Object {
       throw const WorkersLicenseException('stored_state');
@@ -404,6 +464,7 @@ class WorkersLicenseState {
     required this.expiresAt,
     required this.entitlements,
     required this.revalidateAfterDays,
+    this.lastObservedAt,
   });
 
   final String licenseId;
@@ -414,6 +475,7 @@ class WorkersLicenseState {
   final String? expiresAt;
   final List<String> entitlements;
   final int revalidateAfterDays;
+  final String? lastObservedAt;
 
   Map<String, Object?> toJson() => {
         'licenseId': licenseId,
@@ -424,6 +486,7 @@ class WorkersLicenseState {
         'expiresAt': expiresAt,
         'entitlements': entitlements,
         'revalidateAfterDays': revalidateAfterDays,
+        if (lastObservedAt != null) 'lastObservedAt': lastObservedAt,
       };
 }
 
