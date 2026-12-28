@@ -18,6 +18,7 @@ import 'desktop_preferences.dart';
 import 'desktop_workspaces.dart';
 import 'desktop_widgets.dart';
 import 'package:qrscan_windows/features/update/windows_update.dart';
+import 'package:qrscan_windows/features/update/windows_version.dart';
 
 export 'desktop_preferences.dart';
 export 'desktop_workspaces.dart';
@@ -175,6 +176,8 @@ class _DesktopShellState extends State<DesktopShell> {
 
   @override
   void dispose() {
+    _settingsFocus.dispose();
+    _settingsFirstFocus.dispose();
     widget.updateController?.removeListener(_updateChanged);
     if (_ownPreferences) _preferences?.dispose();
     if (_ownWorkspaces) _workspaces?.dispose();
@@ -345,46 +348,128 @@ class _DesktopShellState extends State<DesktopShell> {
                         IconButton(
                             key: const ValueKey('desktop-global-search'),
                             tooltip: '全局搜索 · Ctrl+K',
+                            style: _toolStyle(),
                             onPressed: _importing || _workspaces!.saving
                                 ? null
                                 : _search,
                             icon: const Icon(Icons.search, size: 20)),
-                        PopupMenuButton<String>(
-                            key: const ValueKey('desktop-settings'),
-                            tooltip: '设置',
+                        IconButton(
+                            key: const ValueKey('desktop-check-update'),
+                            tooltip: widget.updateController?.hasUpdate == true
+                                ? '发现新版本'
+                                : '检查更新',
+                            style: _toolStyle(),
+                            onPressed: _importing ||
+                                    _workspaces!.saving ||
+                                    widget.updateController == null
+                                ? null
+                                : _updates,
                             icon: Badge(
                                 isLabelVisible:
                                     widget.updateController?.hasUpdate ?? false,
-                                child: const Icon(Icons.settings_outlined,
-                                    size: 20)),
-                            onSelected: (value) {
-                              if (value == 'update') {
-                                _updates();
-                              } else if (value == 'appearance') {
-                                _appearance();
-                              } else if (value == 'lines') {
-                                _updateLines();
-                              }
-                            },
-                            itemBuilder: (_) => [
-                                  const PopupMenuItem(
-                                      value: 'appearance',
-                                      child: Text('主题与显示')),
-                                  if (widget.updateController != null) ...[
-                                    PopupMenuItem(
-                                        key: const ValueKey(
-                                            'desktop-check-update'),
-                                        value: 'update',
-                                        child: Text(
-                                            widget.updateController!.hasUpdate
-                                                ? '发现新版本'
-                                                : '检查更新')),
-                                    const PopupMenuItem(
-                                        value: 'lines', child: Text('更新线路'))
-                                  ]
-                                ])
+                                child: const Icon(
+                                    Icons.system_update_alt_outlined,
+                                    size: 20))),
+                        _settingsMenu(context)
                       ])),
             ])));
+  }
+
+  final _settingsFocus = FocusNode(debugLabel: 'desktop-settings');
+  final _settingsFirstFocus = FocusNode(debugLabel: 'desktop-settings-theme');
+
+  ButtonStyle _toolStyle() => IconButton.styleFrom(
+      minimumSize: const Size.square(44),
+      maximumSize: const Size.square(44),
+      padding: const EdgeInsets.all(12),
+      visualDensity: VisualDensity.standard,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)));
+
+  Widget _settingsMenu(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final width = 200.0 + 48 * (scale.clamp(1.0, 2.0) - 1);
+    final itemStyle = MenuItemButton.styleFrom(
+        minimumSize: Size(width - 16, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        visualDensity: VisualDensity.standard,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)));
+    return MenuAnchor(
+        childFocusNode: _settingsFocus,
+        onOpen: () => WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _settingsFirstFocus.requestFocus();
+            }),
+        consumeOutsideTap: true,
+        alignmentOffset: const Offset(0, -8),
+        style: MenuStyle(
+            backgroundColor: WidgetStatePropertyAll(colors.surface),
+            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+            elevation: const WidgetStatePropertyAll(4),
+            padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
+            minimumSize: WidgetStatePropertyAll(Size(width, 0)),
+            maximumSize: WidgetStatePropertyAll(Size(width, double.infinity)),
+            side: WidgetStatePropertyAll(
+                BorderSide(color: colors.outlineVariant)),
+            shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12)))),
+        menuChildren: [
+          MenuItemButton(
+              focusNode: _settingsFirstFocus,
+              style: itemStyle,
+              leadingIcon: const Icon(Icons.palette_outlined, size: 20),
+              onPressed: _appearance,
+              child: const Text('主题')),
+          MenuItemButton(
+              style: itemStyle,
+              leadingIcon: const Icon(Icons.alt_route_outlined, size: 20),
+              onPressed: widget.updateController == null ? null : _updateLines,
+              child: const Text('线路管理')),
+          MenuItemButton(
+              style: itemStyle,
+              leadingIcon: const Icon(Icons.person_outline_rounded, size: 20),
+              onPressed: _aboutAuthor,
+              child: const Text('关于作者')),
+        ],
+        builder: (context, controller, child) => IconButton(
+            key: const ValueKey('desktop-settings'),
+            tooltip: '设置',
+            focusNode: _settingsFocus,
+            isSelected: controller.isOpen,
+            style: _toolStyle(),
+            onPressed: _importing || _workspaces!.saving
+                ? null
+                : () {
+                    controller.isOpen ? controller.close() : controller.open();
+                  },
+            icon: const Icon(Icons.settings_outlined, size: 20)));
+  }
+
+  void _aboutAuthor() {
+    showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+                key: const ValueKey('desktop-about-author'),
+                title: const Text('关于作者'),
+                content: const SizedBox(
+                    width: 360,
+                    child: SingleChildScrollView(
+                        child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text('洁美管家 · 电脑版'),
+                          SizedBox(height: 8),
+                          Text('版本 $windowsVersion'),
+                          SizedBox(height: 16),
+                          Text('作者资料尚未配置'),
+                          SizedBox(height: 8),
+                          SelectableText('项目主页：github.com/paramita1949/QRJJMM'),
+                        ]))),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('关闭'))
+                ]));
   }
 
   Widget _workspaceStrip(BuildContext context) {
@@ -903,7 +988,7 @@ class _DesktopShellState extends State<DesktopShell> {
         builder: (context) => ListenableBuilder(
             listenable: preferences,
             builder: (context, _) => AlertDialog(
-                  title: const Text('主题与显示'),
+                  title: const Text('主题'),
                   content: SizedBox(
                       width: 400,
                       child: SingleChildScrollView(
