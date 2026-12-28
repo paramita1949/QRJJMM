@@ -18,7 +18,6 @@ import 'desktop_preferences.dart';
 import 'desktop_workspaces.dart';
 import 'desktop_widgets.dart';
 import 'package:qrscan_windows/features/update/windows_update.dart';
-import 'package:qrscan_windows/features/update/windows_version.dart';
 
 export 'desktop_preferences.dart';
 export 'desktop_workspaces.dart';
@@ -450,21 +449,18 @@ class _DesktopShellState extends State<DesktopShell> {
         builder: (context) => AlertDialog(
                 key: const ValueKey('desktop-about-author'),
                 title: const Text('关于作者'),
-                content: const SizedBox(
-                    width: 360,
+                content: SizedBox(
+                    width: 280,
                     child: SingleChildScrollView(
-                        child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                          Text('洁美管家 · 电脑版'),
-                          SizedBox(height: 8),
-                          Text('版本 $windowsVersion'),
-                          SizedBox(height: 16),
-                          Text('作者资料尚未配置'),
-                          SizedBox(height: 8),
-                          SelectableText('项目主页：github.com/paramita1949/QRJJMM'),
-                        ]))),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Image.asset('WECHAT.png',
+                          width: 220,
+                          height: 220,
+                          fit: BoxFit.contain,
+                          semanticLabel: '作者微信二维码'),
+                      const SizedBox(height: 12),
+                      const Text('微信扫码联系作者', textAlign: TextAlign.center),
+                    ]))),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(context),

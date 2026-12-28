@@ -130,7 +130,13 @@ void main() {
     await t.tap(find.text('关于作者'));
     await t.pumpAndSettle();
     expect(key('desktop-about-author'), findsOneWidget);
-    expect(find.text('作者资料尚未配置'), findsOneWidget);
+    expect(find.text('作者资料尚未配置'), findsNothing);
+    expect(find.text('洁美管家 · 电脑版'), findsNothing);
+    expect(find.textContaining('项目主页'), findsNothing);
+    expect(find.textContaining('版本 4.'), findsNothing);
+    expect(find.text('微信扫码联系作者'), findsOneWidget);
+    expect((t.widget<Image>(find.byType(Image)).image as AssetImage).assetName,
+        'WECHAT.png');
     await t.tap(find.text('关闭'));
     await t.pumpAndSettle();
     await t.tap(key('desktop-check-update'));
@@ -141,6 +147,53 @@ void main() {
         'escape=true theme=true lines=true author=true update=true');
     await close(t);
   });
+
+  for (final size in [
+    const Size(800, 600),
+    const Size(1024, 768),
+    const Size(1366, 600),
+    const Size(1440, 768),
+    const Size(1920, 600)
+  ]) {
+    for (final scale in [1.0, 1.25, 1.5]) {
+      testWidgets('author WeChat only at $size/$scale', (t) async {
+        await mount(t, size, scale);
+        await t.tap(key('desktop-settings'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('关于作者'));
+        await t.pumpAndSettle();
+        final dialog = key('desktop-about-author');
+        expect(dialog, findsOneWidget);
+        expect(find.text('微信扫码联系作者'), findsOneWidget);
+        expect(find.text('作者资料尚未配置'), findsNothing);
+        expect(find.text('洁美管家 · 电脑版'), findsNothing);
+        expect(find.textContaining('项目主页'), findsNothing);
+        expect(find.textContaining('版本 4.'), findsNothing);
+        final qr = find.descendant(of: dialog, matching: find.byType(Image));
+        final image = t.widget<Image>(qr);
+        expect((image.image as AssetImage).assetName, 'WECHAT.png');
+        expect(image.semanticLabel, '作者微信二维码');
+        expect(image.fit, BoxFit.contain);
+        final rect = t.getRect(qr);
+        expect(rect.width, 220);
+        expect(rect.height, 220);
+        expect(rect.center.dx, closeTo(size.width / 2, 0.1));
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+        expect(rect.bottom, lessThanOrEqualTo(size.height));
+        expect(t.takeException(), isNull);
+        if (size.width == 1440 && scale == 1) {
+          await captureMenu(t, 'author-wechat-only');
+        }
+        print('AUTHOR_WECHAT window=$size scale=$scale qr=$rect '
+            'asset=WECHAT.png oldInfoRemoved=true');
+        await t.tap(find.text('关闭'));
+        await t.pumpAndSettle();
+        expect(dialog, findsNothing);
+        await close(t);
+      });
+    }
+  }
 
   for (final size in [
     const Size(800, 600),

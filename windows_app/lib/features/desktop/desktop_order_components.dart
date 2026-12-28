@@ -181,6 +181,11 @@ class DesktopOrderBatchTrack extends StatelessWidget {
                       spacing: 4,
                       children: [
                         for (final batch in group) Expanded(child: node(batch)),
+                        // Keep the first row's columns on an incomplete last row.
+                        for (var column = group.length;
+                            column < math.min(perRow, batches.length);
+                            column++)
+                          const Spacer(),
                       ]));
                 }
                 return Column(mainAxisSize: MainAxisSize.min, children: rows);
