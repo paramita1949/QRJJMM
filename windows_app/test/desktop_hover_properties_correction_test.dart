@@ -166,7 +166,7 @@ void main() {
         final tooltips =
             find.descendant(of: navigation, matching: find.byType(Tooltip));
         expect(tooltips.evaluate().map((e) => (e.widget as Tooltip).message),
-            unorderedEquals(['全局搜索 · Ctrl+K', '设置']));
+            unorderedEquals(['全局搜索 · Ctrl+K', '检查更新', '设置']));
         expect(
             find.byType(Tooltip).evaluate().any((e) =>
                 (e.widget as Tooltip).message ==
