@@ -92,6 +92,16 @@ void main() {
         }
         for (final column in ['received', 'initial', 'boxes']) {
           final heading = key('base-ledger-heading-$column');
+          final indicator = find.descendant(
+              of: heading, matching: find.byIcon(Icons.swap_vert));
+          expect(indicator, findsOneWidget);
+          expect(
+              t
+                  .widget<Tooltip>(find.descendant(
+                      of: heading, matching: find.byType(Tooltip)))
+                  .message,
+              '排序');
+
           Future<void> click() async {
             await t.ensureVisible(heading);
             await t.tap(heading);
@@ -118,11 +128,14 @@ void main() {
           };
           await click();
           expect(order(), ascending);
+          expect(indicator, findsOneWidget);
           expect(key('base-sort-reset'), findsOneWidget);
           await click();
           expect(order(), descending);
+          expect(indicator, findsOneWidget);
           await click();
           expect(order(), baseline);
+          expect(indicator, findsOneWidget);
           print('LEDGER_SORT width=$width scale=$scale field=$column '
               'ascending=$ascending descending=$descending default=$baseline');
         }

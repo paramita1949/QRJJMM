@@ -177,6 +177,7 @@ class _DesktopDatePanelState extends State<DesktopDatePanel> {
                           showInputs: widget.showInputs,
                           immediateSelection: widget.immediateSelection,
                           applyQuickSelection: widget.showInputs,
+                          showDayNavigation: widget.showDayNavigation,
                           onCancel: () => Navigator.pop(context),
                           onApply: (value) {
                             range = value;
@@ -645,6 +646,7 @@ class DesktopDateControl extends StatelessWidget {
       this.showInputs = true,
       this.createdDate,
       this.immediateSelection = false,
+      this.showDayNavigation = false,
       this.onDateBasisChanged});
   final DateTimeRange? value;
   final ValueChanged<DateTimeRange?> onChanged;
@@ -652,6 +654,7 @@ class DesktopDateControl extends StatelessWidget {
   final bool compact;
   final bool showInputs;
   final bool immediateSelection;
+  final bool showDayNavigation;
   final bool? createdDate;
   final ValueChanged<bool>? onDateBasisChanged;
   final bool allowAll;
@@ -664,6 +667,7 @@ class DesktopDateControl extends StatelessWidget {
           title: label,
           compact: compact,
           immediateSelection: immediateSelection,
+          showDayNavigation: showDayNavigation,
           allowAll: allowAll,
           showInputs: compact && showInputs,
           createdDate: createdDate,

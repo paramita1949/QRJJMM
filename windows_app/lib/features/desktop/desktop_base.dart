@@ -466,7 +466,7 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
           final label = labels[i];
           final state = active ? (_ledgerAscending ? '升序' : '降序') : '默认';
           return Tooltip(
-              message: '$label：$state，点击按升序、降序、默认循环',
+              message: '排序',
               child: InkWell(
                   onTap: () => _sortLedger(column),
                   child: Semantics(
@@ -475,15 +475,12 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                       value: state,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         Flexible(child: text),
-                        if (active) ...[
-                          const SizedBox(width: 4),
-                          Icon(
-                              _ledgerAscending
-                                  ? Icons.arrow_upward
-                                  : Icons.arrow_downward,
-                              size: 14,
-                              color: colors.primary),
-                        ],
+                        const SizedBox(width: 4),
+                        Icon(Icons.swap_vert,
+                            size: 16,
+                            color: active
+                                ? colors.primary
+                                : colors.onSurfaceVariant),
                       ]))));
         }
 

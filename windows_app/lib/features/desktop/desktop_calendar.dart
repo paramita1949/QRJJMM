@@ -551,6 +551,7 @@ class _DesktopOutboundCalendarState extends State<DesktopOutboundCalendar> {
                             child: DesktopDatePanel(
                                 value: _range,
                                 title: '出库时间 · 按流水日期',
+                                showDayNavigation: true,
                                 allowAll: false,
                                 showInputs: false,
                                 onApply: _change)))),
@@ -585,6 +586,7 @@ class _DesktopOutboundCalendarState extends State<DesktopOutboundCalendar> {
                                             'desktop-calendar-time'),
                                         value: _range,
                                         label: '出库日期',
+                                        showDayNavigation: true,
                                         allowAll: false,
                                         showInputs: false,
                                         onChanged: _change),
