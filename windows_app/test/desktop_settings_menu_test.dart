@@ -33,7 +33,7 @@ void main() {
   });
   Finder key(String value) => find.byKey(ValueKey(value));
   Future<void> mount(WidgetTester t, Size size, double scale,
-      {bool dark = false}) async {
+      {bool dark = false, bool withUpdates = true}) async {
     await t.binding.setSurfaceSize(size);
     if (dark) await prefs.setAppearance(choice: DesktopThemeChoice.dark);
     await t.pumpWidget(captureUi(MaterialApp(
@@ -46,7 +46,7 @@ void main() {
             database: db,
             preferences: prefs,
             workspaces: workspaces,
-            updateController: updates,
+            updateController: withUpdates ? updates : null,
             moduleBuilders: {
               for (final m in [
                 'orders',
@@ -83,6 +83,71 @@ void main() {
     await t.pumpAndSettle();
     await t.binding.setSurfaceSize(null);
   }
+
+  for (final dark in [false, true]) {
+    for (final width in [
+      800.0,
+      1024.0,
+      1099.0,
+      1100.0,
+      1366.0,
+      1440.0,
+      1920.0
+    ]) {
+      testWidgets('update icon normal color at $width dark=$dark', (t) async {
+        await mount(t, Size(width, 768), 1, dark: dark);
+        final button = t.widget<IconButton>(key('desktop-check-update'));
+        final icon = find.descendant(
+            of: key('desktop-check-update'), matching: find.byType(Icon));
+        expect(t.widget<Icon>(icon).icon, Icons.autorenew_rounded);
+        expect(t.widget<Icon>(icon).size, 20);
+        expect(button.onPressed, isNotNull);
+        final colors =
+            Theme.of(t.element(key('desktop-check-update'))).colorScheme;
+        expect(IconTheme.of(t.element(icon)).color, colors.onSurfaceVariant);
+        expect(button.style!.foregroundColor!.resolve({}),
+            colors.onSurfaceVariant);
+        expect(t.getSize(key('desktop-check-update')), const Size.square(48));
+        if (width == 1440) {
+          await captureMenu(t, dark ? 'update-icon-dark' : 'update-icon-light');
+        }
+        await t.tap(key('desktop-check-update'));
+        await t.pumpAndSettle();
+        expect(find.byType(WindowsUpdateDialog), findsOneWidget);
+        expect(t.takeException(), isNull);
+        print('UPDATE_ICON width=$width dark=$dark icon=autorenew_rounded '
+            'foreground=onSurfaceVariant enabled=true opensUpdate=true');
+        await close(t);
+      });
+    }
+  }
+  testWidgets(
+      'update icon retains new-version badge and genuine disabled state',
+      (t) async {
+    updates.release = WindowsRelease(
+        version: '99.0.0',
+        notes: '更新说明',
+        name: 'package.zip',
+        size: 1,
+        page: Uri.parse('https://example.invalid/release'),
+        url: Uri.parse('https://example.invalid/package.zip'));
+    await mount(t, const Size(1440, 768), 1);
+    expect(t.widget<IconButton>(key('desktop-check-update')).tooltip, '发现新版本');
+    final badge = find.descendant(
+        of: key('desktop-check-update'), matching: find.byType(Badge));
+    expect(t.widget<Badge>(badge).isLabelVisible, true);
+    await close(t);
+    await mount(t, const Size(1440, 768), 1, withUpdates: false);
+    final button = t.widget<IconButton>(key('desktop-check-update'));
+    expect(button.onPressed, isNull);
+    expect(t.widget<Badge>(badge).isLabelVisible, false);
+    final icon = find.descendant(
+        of: key('desktop-check-update'), matching: find.byType(Icon));
+    final colors = Theme.of(t.element(icon)).colorScheme;
+    expect(IconTheme.of(t.element(icon)).color, isNot(colors.onSurfaceVariant));
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
 
   testWidgets(
       'settings transaction: three tools and three settings destinations',

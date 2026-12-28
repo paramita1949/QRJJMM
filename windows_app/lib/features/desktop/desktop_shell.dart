@@ -357,7 +357,8 @@ class _DesktopShellState extends State<DesktopShell> {
                             tooltip: widget.updateController?.hasUpdate == true
                                 ? '发现新版本'
                                 : '检查更新',
-                            style: _toolStyle(),
+                            style: _toolStyle().merge(IconButton.styleFrom(
+                                foregroundColor: colors.onSurfaceVariant)),
                             onPressed: _importing ||
                                     _workspaces!.saving ||
                                     widget.updateController == null
@@ -366,8 +367,7 @@ class _DesktopShellState extends State<DesktopShell> {
                             icon: Badge(
                                 isLabelVisible:
                                     widget.updateController?.hasUpdate ?? false,
-                                child: const Icon(
-                                    Icons.system_update_alt_outlined,
+                                child: const Icon(Icons.autorenew_rounded,
                                     size: 20))),
                         _settingsMenu(context)
                       ])),
