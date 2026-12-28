@@ -130,7 +130,7 @@ void main() {
       Finder batchCount(int id) => find.descendant(
           of: compact(id), matching: keyed('desktop-card-batch-count'));
       final ts =
-          find.descendant(of: segment(batchIds[0]), matching: find.text('TS'));
+          find.descendant(of: segment(batchIds[0]), matching: find.text('20148 · TS'));
       final plain = segment(batchIds[1]);
       // ignore: avoid_print
       print('compact=${compact(order).evaluate().isNotEmpty} '
@@ -140,6 +140,7 @@ void main() {
       expect(ts, findsOneWidget);
       expect(
           find.descendant(of: plain, matching: find.text('TS')), findsNothing);
+      expect(find.descendant(of: plain, matching: find.text('20149')), findsOneWidget);
       expect(t.widget<Text>(batchCount(order)).data, '2');
       expect(t.getTopLeft(batchCount(order)).dx,
           greaterThan(t.getTopRight(plain).dx));

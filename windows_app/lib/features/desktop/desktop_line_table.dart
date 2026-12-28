@@ -17,12 +17,12 @@ List<double> desktopLineWidths(BuildContext context, OrderDetail detail) {
     lines.map((l) => l.batch.actualBatch),
     lines.map((l) => l.batch.dateBatch),
     lines.map((l) => '${l.item.boxes * l.item.piecesPerBox}'),
-    lines.map((l) => (l.batch.boxesPerLayer ?? l.product.boxesPerLayer) == null
+    lines.map((l) => (l.batch.boxesPerLayer) == null
         ? '${l.item.boxes}'
         : BoardCalculator.formatQuantity(
             boxes: l.item.boxes,
             boxesPerBoard: l.item.boxesPerBoard,
-            boxesPerLayer: l.batch.boxesPerLayer ?? l.product.boxesPerLayer)),
+            boxesPerLayer: l.batch.boxesPerLayer)),
     ['TS'],
     ['拣货'],
     ['操作']
@@ -179,11 +179,7 @@ class DesktopLineTable extends StatelessWidget {
                                                   rowCell(
                                                       5,
                                                       text(
-                                                          (l.batch
-                                                                          .boxesPerLayer ??
-                                                                      l
-                                                                          .product
-                                                                          .boxesPerLayer) ==
+                                                          (l.batch.boxesPerLayer) ==
                                                                   null
                                                               ? '${l.item.boxes}'
                                                               : BoardCalculator.formatQuantity(
@@ -193,10 +189,8 @@ class DesktopLineTable extends StatelessWidget {
                                                                       .item
                                                                       .boxesPerBoard,
                                                                   boxesPerLayer: l
-                                                                          .batch
-                                                                          .boxesPerLayer ??
-                                                                      l.product
-                                                                          .boxesPerLayer),
+                                                                      .batch
+                                                                      .boxesPerLayer),
                                                           strong: true)),
                                                   // TS is the persisted requirement, never a completion indicator.
                                                   rowCell(

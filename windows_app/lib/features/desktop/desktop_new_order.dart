@@ -613,7 +613,7 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
                     Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Text(
-                            '${line.product.code} · ${line.batch.actualBatch} · ${line.batch.dateBatch}    ${BoardCalculator.formatQuantity(boxes: line.item.boxes, boxesPerBoard: line.item.boxesPerBoard, boxesPerLayer: line.batch.boxesPerLayer ?? line.product.boxesPerLayer)}')),
+                            '${line.product.code} · ${line.batch.actualBatch} · ${line.batch.dateBatch}    ${BoardCalculator.formatQuantity(boxes: line.item.boxes, boxesPerBoard: line.item.boxesPerBoard, boxesPerLayer: line.batch.boxesPerLayer)}')),
                   TextField(
                       key: const ValueKey('new-order-product-search'),
                       controller: _productSearch,
@@ -670,7 +670,7 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
                     Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                            '${row.product.name} · 每箱 ${row.product.piecesPerBox} 件 · 拣货准备：${BoardCalculator.formatQuantity(boxes: (int.tryParse(_pieces.text) ?? 0) ~/ row.product.piecesPerBox, boxesPerBoard: row.batch.boxesPerBoard, boxesPerLayer: row.batch.boxesPerLayer ?? row.product.boxesPerLayer)}')),
+                            '${row.product.name} · 每箱 ${row.product.piecesPerBox} 件 · 拣货准备：${BoardCalculator.formatQuantity(boxes: (int.tryParse(_pieces.text) ?? 0) ~/ row.product.piecesPerBox, boxesPerBoard: row.batch.boxesPerBoard, boxesPerLayer: row.batch.boxesPerLayer)}')),
                   const SizedBox(height: 16),
                   Wrap(
                       spacing: 12,

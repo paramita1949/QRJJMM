@@ -29,7 +29,8 @@ void main() {
           productId: productId,
           actualBatch: 'LAYER-BATCH',
           dateBatch: '2026.12.26',
-          initialBoxes: 100);
+          initialBoxes: 100,
+          boxesPerLayer: const Value(8));
       final orders = OrderDao(db);
       final orderId = await orders.createOrder(
           waybillNo: 'LAYER-$quantity',
@@ -95,7 +96,7 @@ void main() {
         actualBatch: 'B',
         dateBatch: '2026.12.26',
         initialBoxes: 100);
-    expect((await db.select(db.batches).get()).single.boxesPerLayer, 13);
+    expect((await db.select(db.batches).get()).single.boxesPerLayer, isNull);
     await expectLater(
         dao.createProduct(
             code: 'BAD',
@@ -114,7 +115,7 @@ void main() {
         piecesPerBox: 12,
         tsRequired: false,
         boxesPerLayer: const Value(null));
-    expect((await db.select(db.products).get()).single.boxesPerLayer, isNull);
+    expect((await db.select(db.products).get()).single.boxesPerLayer, 13);
     expect((await db.select(db.batches).get()).single.boxesPerLayer, isNull);
   });
   test('schema28 upgrades layer columns without changing legacy stock',

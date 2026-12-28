@@ -128,9 +128,10 @@ class DesktopPickingRow {
 
 class DesktopOrderBatchProgress {
   const DesktopOrderBatchProgress(
-      this.id, this.batch, this.requiresTs, this.pickedLines, this.lines);
+      this.id, this.batch, this.requiresTs, this.pickedLines, this.lines,
+      {required this.productCode});
   final int id, pickedLines, lines;
-  final String batch;
+  final String batch, productCode;
   final bool requiresTs;
 
   double get fraction => pickedLines / lines;
@@ -432,9 +433,9 @@ class DesktopData {
           SUM(i.boxes) AS boxes,SUM(i.boxes*i.pieces_per_box) AS pieces,
           CASE WHEN MIN(b.boxes_per_board) = MAX(b.boxes_per_board)
             THEN MAX(b.boxes_per_board) END AS board_size,
-          CASE WHEN COUNT(COALESCE(b.boxes_per_layer,p.boxes_per_layer)) = COUNT(*)
-              AND MIN(COALESCE(b.boxes_per_layer,p.boxes_per_layer)) = MAX(COALESCE(b.boxes_per_layer,p.boxes_per_layer))
-            THEN MAX(COALESCE(b.boxes_per_layer,p.boxes_per_layer)) END AS layer_size
+          CASE WHEN COUNT(b.boxes_per_layer) = COUNT(*)
+              AND MIN(b.boxes_per_layer) = MAX(b.boxes_per_layer)
+            THEN MAX(b.boxes_per_layer) END AS layer_size
         FROM orders o JOIN order_items i ON i.order_id=o.id
         JOIN products p ON p.id=i.product_id JOIN batches b ON b.id=i.batch_id
         WHERE ${conditions.join(' AND ')}
@@ -567,12 +568,13 @@ class DesktopData {
             '''
       SELECT o.id, o.waybill_no, o.merchant_name, o.order_date, o.created_at, o.status,
         o.is_urgent, o.scanner_gun, COUNT(i.id) AS lines, COALESCE(SUM(i.boxes), 0) AS boxes,
-        (SELECT json_group_array(json_array(batch_id, actual_batch, ts_required, picked, lines))
+        (SELECT json_group_array(json_array(batch_id, actual_batch, ts_required, picked, lines, product_code))
          FROM (
-           SELECT item.batch_id, batch.actual_batch, batch.ts_required,
+           SELECT item.batch_id, batch.actual_batch, batch.ts_required, product.code AS product_code,
              COUNT(CASE WHEN item.is_picked = 1 THEN 1 END) AS picked,
              COUNT(*) AS lines
            FROM order_items item JOIN batches batch ON batch.id = item.batch_id
+           JOIN products product ON product.id = item.product_id
            WHERE item.order_id = o.id
            GROUP BY item.batch_id
            ORDER BY MIN(item.id)
@@ -611,7 +613,8 @@ class DesktopData {
                               v[1] as String,
                               v[2] == 1,
                               v[3] as int,
-                              v[4] as int))
+                              v[4] as int,
+                              productCode: v[5] as String))
                           .toList(growable: false),
                 ))
             .toList(growable: false));

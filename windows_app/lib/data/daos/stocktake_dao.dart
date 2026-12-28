@@ -48,8 +48,7 @@ class StocktakeDao {
                 dateBatch: row.batch.dateBatch,
                 initialBoxes: Value(row.batch.initialBoxes),
                 boxesPerBoard: Value(row.batch.boxesPerBoard),
-                boxesPerLayer:
-                    Value(row.batch.boxesPerLayer ?? row.product.boxesPerLayer),
+                boxesPerLayer: Value(row.batch.boxesPerLayer),
                 currentBoxes: row.currentBoxes,
                 status: Value(StocktakeItemStatus.pending.index),
               ),
@@ -268,7 +267,7 @@ class StocktakeDao {
           batchCode: row.batch.actualBatch,
           dateBatch: row.batch.dateBatch,
           boxesPerBoard: row.batch.boxesPerBoard,
-          boxesPerLayer: row.batch.boxesPerLayer ?? row.product.boxesPerLayer,
+          boxesPerLayer: row.batch.boxesPerLayer,
           initialBoxes: row.batch.initialBoxes,
           currentBoxes: row.currentBoxes,
         ),

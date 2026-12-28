@@ -35,7 +35,7 @@ class DesktopItemStockComponent extends StatelessWidget {
                   Text('${row.currentBoxes} 箱',
                       style: Theme.of(context).textTheme.headlineMedium),
                   Text(
-                      '库存点数：${BoardCalculator.format(boxes: row.currentBoxes, boxesPerBoard: row.batch.boxesPerBoard, boxesPerLayer: row.batch.boxesPerLayer ?? row.product.boxesPerLayer)}'),
+                      '库存点数：${BoardCalculator.format(boxes: row.currentBoxes, boxesPerBoard: row.batch.boxesPerBoard, boxesPerLayer: row.batch.boxesPerLayer)}'),
                   Text('实物总数 ${row.totalPieces} 件 · 包含占用与冻结',
                       style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(height: 16),
@@ -125,7 +125,7 @@ class DesktopItemChangeComponent extends StatelessWidget {
                   if (next != null) ...[
                     Text('差额 ${delta! >= 0 ? '+' : ''}$delta 箱 · $input 件'),
                     Text(
-                        '拣货准备：${BoardCalculator.formatQuantity(boxes: next, boxesPerBoard: math.max(board, 1), boxesPerLayer: row.batch.boxesPerLayer ?? row.product.boxesPerLayer)}')
+                        '拣货准备：${BoardCalculator.formatQuantity(boxes: next, boxesPerBoard: math.max(board, 1), boxesPerLayer: row.batch.boxesPerLayer)}')
                   ],
                   if (!isDone && next != null)
                     Text(

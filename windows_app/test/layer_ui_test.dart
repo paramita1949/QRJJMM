@@ -34,7 +34,8 @@ void main() {
             productId: p,
             actualBatch: 'LAYER-BATCH',
             dateBatch: '2026.12.26',
-            initialBoxes: 100);
+            initialBoxes: 100,
+            boxesPerLayer: const Value(8));
         final orders = OrderDao(db);
         final order = await orders.createOrder(
             waybillNo: 'LAYER-UI',

@@ -760,8 +760,7 @@ class _DesktopOrderDetailState extends State<DesktopOrderDetail> {
                       BoardCalculator.format(
                           boxes: r.currentBoxes,
                           boxesPerBoard: r.batch.boxesPerBoard,
-                          boxesPerLayer: r.batch.boxesPerLayer ??
-                              r.product.boxesPerLayer)),
+                          boxesPerLayer: r.batch.boxesPerLayer)),
                   _stockRow('占用 / 冻结', '${r.reservedBoxes} / ${r.frozenBoxes}'),
                   _stockRow('可用箱数', r.availableBoxes.toString()),
                   _stockRow('库位', r.batch.location ?? '未填写'),

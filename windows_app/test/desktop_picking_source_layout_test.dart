@@ -75,7 +75,9 @@ void main() {
             'scannerIcon=${inside(find.byIcon(Icons.qr_code_scanner_rounded)).evaluate().isNotEmpty}');
         expect(blue, isTrue);
         expect(count.data, picked ? '205 箱' : '57 箱');
-        expect(inside(find.text(picked ? '已拣来源' : '待拣来源')), findsOneWidget);
+        expect(inside(find.text('20148')), findsOneWidget);
+        expect(inside(find.text('已拣来源')), findsNothing);
+        expect(inside(find.text('待拣来源')), findsNothing);
         expect(inside(find.text(picked ? '5板＋5箱' : '1板＋17箱（2层+1箱）')),
             findsOneWidget);
         final name = inside(find.text(merchant));

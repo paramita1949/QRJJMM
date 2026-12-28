@@ -53,7 +53,7 @@ void main() {
           expect(find.byKey(const ValueKey('desktop-source-orders')),
               findsNothing);
           expect(find.text('50 箱'), findsNWidgets(2));
-          await t.tap(find.text('72067'));
+          await t.tap(outer(find.text('72067')));
           await t.pumpAndSettle();
           final detail = find.byKey(const ValueKey('desktop-source-orders'));
           expect(detail, findsOneWidget);
@@ -76,7 +76,7 @@ void main() {
           }
           await t.tap(find.byKey(const ValueKey('desktop-source-quantity-1')));
           expect(opened, [1]);
-          await t.tap(find.text('72067'));
+          await t.tap(outer(find.text('72067')));
           await t.pumpAndSettle();
           expect(detail, findsNothing);
           expect(outer(find.textContaining('层')), findsNothing);

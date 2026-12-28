@@ -128,13 +128,16 @@ class DesktopOrderBatchTrack extends StatelessWidget {
     final colors = theme.colorScheme;
     final label =
         theme.textTheme.labelSmall!.copyWith(fontWeight: FontWeight.w700);
+    String batchLabel(DesktopOrderBatchProgress batch) =>
+        '${batch.productCode}${batch.requiresTs ? ' · TS' : ''}';
     Widget node(DesktopOrderBatchProgress batch) => Tooltip(
         key: ValueKey('desktop-card-batch-segment-${batch.id}'),
-        message: '${batch.batch}${batch.requiresTs ? ' · TS' : ''} · '
+        message: '${batch.productCode} · ${batch.batch}${batch.requiresTs ? ' · TS' : ''} · '
             '${batch.pickedLines}/${batch.lines} 项已拣',
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (batch.requiresTs)
-            Text('TS', style: label.copyWith(color: colors.primary)),
+          Text(batchLabel(batch),
+              style: label.copyWith(
+                  color: batch.requiresTs ? colors.primary : null)),
           LinearProgressIndicator(
               value: batch.fraction,
               color: theme.brightness == Brightness.dark
@@ -142,7 +145,7 @@ class DesktopOrderBatchTrack extends StatelessWidget {
                   : const Color(0xFF15803D),
               backgroundColor: colors.outlineVariant,
               semanticsLabel:
-                  '批号 ${batch.batch}${batch.requiresTs ? '，TS' : ''} 拣货进度',
+                  '产品码 ${batch.productCode}，批号 ${batch.batch}${batch.requiresTs ? '，TS' : ''} 拣货进度',
               minHeight: 5,
               borderRadius: BorderRadius.circular(2)),
         ]));
@@ -157,9 +160,18 @@ class DesktopOrderBatchTrack extends StatelessWidget {
                     borderRadius: BorderRadius.circular(2)),
                 child: const SizedBox(height: 5))
             : LayoutBuilder(builder: (context, bounds) {
-                final minWidth = MediaQuery.textScalerOf(context).scale(24) + 6;
+                var minWidth = 0.0;
+                for (final batch in batches) {
+                  final painter = TextPainter(
+                      text: TextSpan(text: batchLabel(batch), style: label),
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context))
+                    ..layout();
+                  minWidth = math.max(minWidth, painter.width + 2);
+                  painter.dispose();
+                }
                 final perRow =
-                    math.max(1, (bounds.maxWidth / minWidth).floor());
+                    math.max(1, ((bounds.maxWidth + 4) / (minWidth + 4)).floor());
                 final rows = <Widget>[];
                 for (var start = 0; start < batches.length; start += perRow) {
                   final group = batches.skip(start).take(perRow).toList();

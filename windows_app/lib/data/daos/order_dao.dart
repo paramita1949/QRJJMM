@@ -942,7 +942,7 @@ class OrderDao {
         b.date_batch AS date_batch,
         b.location AS location,
         SUM(oi.boxes) AS total_boxes,
-        MAX(COALESCE(b.boxes_per_layer, p.boxes_per_layer)) AS boxes_per_layer,
+        CASE WHEN COUNT(b.boxes_per_layer) = COUNT(*) AND MIN(b.boxes_per_layer) = MAX(b.boxes_per_layer) THEN MAX(b.boxes_per_layer) END AS boxes_per_layer,
         MAX(b.boxes_per_board) AS boxes_per_board
       FROM order_items oi
       INNER JOIN orders o ON o.id = oi.order_id
@@ -1072,7 +1072,7 @@ class OrderDao {
           WHERE all_oi.order_id = o.id
         ) AS batch_count,
         SUM(oi.boxes) AS total_boxes,
-        MAX(COALESCE(b.boxes_per_layer, p.boxes_per_layer)) AS boxes_per_layer,
+        CASE WHEN COUNT(b.boxes_per_layer) = COUNT(*) AND MIN(b.boxes_per_layer) = MAX(b.boxes_per_layer) THEN MAX(b.boxes_per_layer) END AS boxes_per_layer,
         MAX(b.boxes_per_board) AS boxes_per_board,
         SUM(CASE WHEN oi.is_picked = 1 THEN 1 ELSE 0 END) AS picked_line_count,
         COUNT(*) AS line_count
@@ -1559,11 +1559,12 @@ class OrderDao {
       final key = '${product.code}|${batch.dateBatch}';
       boxesByProductDate.update(
         key,
-        (value) => value.add(boxes: item.boxes),
+        (value) => value.add(
+            boxes: item.boxes, boxesPerLayer: batch.boxesPerLayer),
         ifAbsent: () => _RestockBoxesAccumulator(
           totalBoxes: item.boxes,
           boxesPerBoard: item.boxesPerBoard,
-          boxesPerLayer: batch.boxesPerLayer ?? product.boxesPerLayer,
+          boxesPerLayer: batch.boxesPerLayer,
         ),
       );
     }
@@ -1794,11 +1795,11 @@ class _RestockBoxesAccumulator {
   final int boxesPerBoard;
   final int? boxesPerLayer;
 
-  _RestockBoxesAccumulator add({required int boxes}) {
+  _RestockBoxesAccumulator add({required int boxes, required int? boxesPerLayer}) {
     return _RestockBoxesAccumulator(
       totalBoxes: totalBoxes + boxes,
       boxesPerBoard: boxesPerBoard,
-      boxesPerLayer: boxesPerLayer,
+      boxesPerLayer: this.boxesPerLayer == boxesPerLayer ? boxesPerLayer : null,
     );
   }
 }

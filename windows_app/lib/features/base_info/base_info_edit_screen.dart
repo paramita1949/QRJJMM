@@ -471,8 +471,6 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
           code: code,
           name: _productNameController.text.trim(),
           boxesPerBoard: int.parse(_boxesPerBoardController.text),
-          boxesPerLayer:
-              Value(int.tryParse(_boxesPerLayerController.text.trim())),
           piecesPerBox: piecesPerBox,
         );
         await _productDao.createBatch(
@@ -569,13 +567,7 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
           batches.isEmpty ? product.boxesPerBoard : batches.first.boxesPerBoard;
       _boxesPerBoardController.text = boxesPerBoard.toString();
     }
-    if (force || _boxesPerLayerController.text.trim().isEmpty) {
-      _boxesPerLayerController.text = (batches.isEmpty
-                  ? product.boxesPerLayer
-                  : (batches.first.boxesPerLayer ?? product.boxesPerLayer))
-              ?.toString() ??
-          '';
-    }
+
     if (shouldFillPiecesPerBox) {
       _piecesPerBoxController.text = product.piecesPerBox.toString();
     }
@@ -646,9 +638,7 @@ class _BaseInfoEditScreenState extends State<BaseInfoEditScreen> {
         (entry.currentBoxes * entry.product.piecesPerBox).toString();
     _boxesPerBoardController.text = entry.batch.boxesPerBoard.toString();
     _boxesPerLayerController.text =
-        (entry.batch.boxesPerLayer ?? entry.product.boxesPerLayer)
-                ?.toString() ??
-            '';
+        (entry.batch.boxesPerLayer)?.toString() ?? '';
     _piecesPerBoxController.text = entry.product.piecesPerBox.toString();
     _locationController.text = entry.batch.location ?? '';
     _locationImages = decodeLocationPhotos(entry.batch.locationImages);

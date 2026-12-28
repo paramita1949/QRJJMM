@@ -285,9 +285,7 @@ class _DesktopInventoryState extends State<DesktopInventory> {
               .map((r) => columns
                   .map((c) => c.number &&
                           !(c == _InventoryColumn.loose &&
-                              (r.batch.boxesPerLayer ??
-                                      r.product.boxesPerLayer) !=
-                                  null)
+                              (r.batch.boxesPerLayer) != null)
                       ? _value(r, c) ?? ''
                       : _display(r, c))
                   .toList())
@@ -438,8 +436,7 @@ class _DesktopInventoryState extends State<DesktopInventory> {
       return value == null
           ? '—'
           : BoardCalculator.formatLoose(
-              boxes: value as int,
-              boxesPerLayer: r.batch.boxesPerLayer ?? r.product.boxesPerLayer);
+              boxes: value as int, boxesPerLayer: r.batch.boxesPerLayer);
     }
     return value == null || value == '' ? '—' : value.toString();
   }

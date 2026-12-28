@@ -65,8 +65,7 @@ class _DesktopBaseEditorState extends State<DesktopBaseEditor> {
       if (e == null) 'pieces': '',
       'boxesPerBoard':
           (e?.batch.boxesPerBoard ?? p?.boxesPerBoard ?? 40).toString(),
-      'boxesPerLayer':
-          (e?.batch.boxesPerLayer ?? p?.boxesPerLayer)?.toString() ?? '',
+      'boxesPerLayer': e?.batch.boxesPerLayer?.toString() ?? '',
       'piecesPerBox': (p?.piecesPerBox ?? 12).toString(),
       'location': e?.batch.location ?? '',
       'frozen': (e?.batch.frozenBoxes ?? 0).toString(),
@@ -221,7 +220,6 @@ class _DesktopBaseEditorState extends State<DesktopBaseEditor> {
             code: _text('code'),
             name: _text('name'),
             boxesPerBoard: board,
-            boxesPerLayer: Value(layer),
             piecesPerBox: unit);
         return dao.createBatch(
             productId: product,

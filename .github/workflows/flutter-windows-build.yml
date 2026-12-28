@@ -1,5 +1,5 @@
 name: JIEMEI Windows CI
-run-name: 'WINDOWS V4.11.1 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
+run-name: 'WINDOWS V4.11.2 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
 
 on:
   push:
@@ -73,6 +73,9 @@ jobs:
           test/layer_schema_repair_test.dart test/desktop_picking_summary_test.dart
           test/desktop_summary_layer_visibility_test.dart
           test/desktop_picking_photos_test.dart
+          test/batch_layer_isolation_test.dart test/batch_layer_ui_test.dart
+          test/desktop_source_product_code_test.dart test/desktop_order_progress_product_code_test.dart
+          test/desktop_picking_source_layout_test.dart test/desktop_inline_picking_test.dart
       - name: Windows core tests
         run: >-
           flutter test test/desktop_separation_contract_test.dart test/desktop_order_query_test.dart

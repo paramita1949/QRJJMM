@@ -112,16 +112,16 @@ void main() {
     }
     // ignore: avoid_print
     print(
-        'boardWithLoose=${find.text('2板 · 3箱').evaluate().isNotEmpty} oldWholeOnly=${find.text('2 板').evaluate().isNotEmpty}');
-    expect(find.text('2板 · 3箱'), findsOneWidget);
+        'boardWithLoose=${find.text('2板＋3箱').evaluate().isNotEmpty} oldWholeOnly=${find.text('2 板').evaluate().isNotEmpty}');
+    expect(find.text('2板＋3箱'), findsOneWidget);
     expect(find.text('2 板'), findsNothing);
-    expect(find.byTooltip('2板 · 3箱'), findsOneWidget);
+    expect(find.byTooltip('2板＋3箱'), findsOneWidget);
     expect(find.text('83 箱'), findsNWidgets(2));
-    await t.tap(find.text('PRODUCT-CODE'));
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('desktop-summary-row-PRODUCT-CODE|FDVCZEZ|2026.12.22')), matching: find.text('PRODUCT-CODE')));
     await t.pump();
     final source = find.byKey(const ValueKey('desktop-source-orders'));
     expect(source, findsOneWidget);
-    await t.tap(find.text('PRODUCT-CODE'));
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('desktop-summary-row-PRODUCT-CODE|FDVCZEZ|2026.12.22')), matching: find.text('PRODUCT-CODE')));
     await t.pump();
     expect(source, findsNothing);
     await close(t);

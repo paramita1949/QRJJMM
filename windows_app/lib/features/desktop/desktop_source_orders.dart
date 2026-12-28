@@ -84,8 +84,7 @@ class DesktopInlineSourceOrders extends StatelessWidget {
               runSpacing: 2,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(picked ? '已拣来源' : '待拣来源',
-                    style: theme.textTheme.labelLarge),
+                Text(row.productCode, style: theme.textTheme.labelLarge),
                 Text('库位：${row.location ?? '未填写'}',
                     style: theme.textTheme.bodySmall),
                 if (onOpenBatch != null)

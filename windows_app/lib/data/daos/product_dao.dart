@@ -71,7 +71,7 @@ class ProductDao {
     final batchBoxesPerBoard = boxesPerBoard ?? product.boxesPerBoard;
     _validatePositive(batchBoxesPerBoard, 'boxesPerBoard');
     final batchBoxesPerLayer =
-        boxesPerLayer.present ? boxesPerLayer.value : product.boxesPerLayer;
+        boxesPerLayer.present ? boxesPerLayer.value : null;
     _validateLayer(batchBoxesPerLayer, batchBoxesPerBoard);
     final batchId = await _database.into(_database.batches).insert(
           BatchesCompanion.insert(
@@ -581,7 +581,6 @@ class ProductDao {
           name: Value(name),
           boxesPerBoard: Value(boxesPerBoard),
           piecesPerBox: Value(piecesPerBox),
-          boxesPerLayer: boxesPerLayer,
           updatedAt: Value(DateTime.now()),
         ),
       );
