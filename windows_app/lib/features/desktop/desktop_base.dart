@@ -10,6 +10,7 @@ import 'package:qrscan_windows/data/app_database.dart';
 import 'package:qrscan_windows/data/daos/product_dao.dart';
 import 'package:qrscan_windows/data/daos/stock_dao.dart';
 import 'desktop_base_editor.dart';
+import 'desktop_dates.dart';
 import 'desktop_preferences.dart';
 import 'desktop_select.dart';
 import 'desktop_workspaces.dart';
@@ -33,6 +34,8 @@ class DesktopBaseWorkspace extends StatefulWidget {
 class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
   late Stream<(List<Product>, List<InventoryDetailRow>)> _rows;
   String _search = '';
+  String? _ledgerSort;
+  bool _ledgerAscending = true;
   static const _defaultEditorWidth = 440.0;
   static const _layoutKey = 'base_editor_layout';
   final _ledgerHorizontal = ScrollController();
@@ -301,6 +304,46 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
             ])));
   }
 
+  void _sortLedger(String column) => setState(() {
+        if (_ledgerSort != column) {
+          _ledgerSort = column;
+          _ledgerAscending = true;
+        } else if (_ledgerAscending) {
+          _ledgerAscending = false;
+        } else {
+          _ledgerSort = null;
+          _ledgerAscending = true;
+        }
+      });
+
+  List<InventoryDetailRow> _orderedLedger(List<InventoryDetailRow> rows) {
+    if (_ledgerSort == null) return rows;
+    final original = {
+      for (var i = 0; i < rows.length; i++) rows[i].batch.id: i
+    };
+    final ordered = rows.toList();
+    ordered.sort((a, b) {
+      int result;
+      if (_ledgerSort == 'received') {
+        final ad = a.batch.receivedAt, bd = b.batch.receivedAt;
+        // Unknown receipt dates stay at the end in either direction.
+        if (ad == null || bd == null) {
+          if (ad == null && bd != null) return 1;
+          if (ad != null && bd == null) return -1;
+          return original[a.batch.id]!.compareTo(original[b.batch.id]!);
+        }
+        result = desktopDay(ad).compareTo(desktopDay(bd));
+      } else if (_ledgerSort == 'initial') {
+        result = a.batch.initialBoxes.compareTo(b.batch.initialBoxes);
+      } else {
+        result = a.currentBoxes.compareTo(b.currentBoxes);
+      }
+      if (result != 0) return _ledgerAscending ? result : -result;
+      return original[a.batch.id]!.compareTo(original[b.batch.id]!);
+    });
+    return ordered;
+  }
+
   Widget _ledger(List<InventoryDetailRow> rows, InventoryDetailRow? selected,
           Product? product) =>
       Card(
@@ -322,6 +365,16 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                           spacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
+                            if (_ledgerSort != null)
+                              IconButton(
+                                  key: const ValueKey('base-sort-reset'),
+                                  tooltip: '恢复默认排序（保留筛选）',
+                                  onPressed: () => setState(() {
+                                        _ledgerSort = null;
+                                        _ledgerAscending = true;
+                                      }),
+                                  icon:
+                                      const Icon(Icons.restart_alt, size: 18)),
                             TextButton.icon(
                                 key: const ValueKey('base-new-batch'),
                                 onPressed: product == null
@@ -336,7 +389,7 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                                   icon: const Icon(Icons.delete_outline)),
                           ]),
                     ])),
-            Expanded(child: _ledgerTable(rows)),
+            Expanded(child: _ledgerTable(_orderedLedger(rows))),
             if (selected != null)
               Padding(
                   padding: const EdgeInsets.all(8),
@@ -357,16 +410,27 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
           'code',
           'batch',
           'date',
+          'received',
           'initial',
+          'boxes',
           'current',
           'location'
         ];
-        const labels = ['产品编号', '批号', '日期批号', '入库箱数', '实物件数', '库位'];
+        const labels = [
+          '产品编号',
+          '批号',
+          '日期批号',
+          '入库日期',
+          '入库箱数',
+          '实物箱数',
+          '实物件数',
+          '库位'
+        ];
         const body = TextStyle(fontSize: 16);
         final theme = Theme.of(context);
         final colors = theme.colorScheme;
         final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-        final widths = [88.0, 102.0, 108.0, 88.0, 88.0, 112.0]
+        final widths = [88.0, 102.0, 108.0, 128.0, 112.0, 112.0, 88.0, 112.0]
             .map((v) => v * scale)
             .toList();
         final minimum = widths.fold<double>(0, (n, w) => n + w);
@@ -378,15 +442,51 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
             child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Align(
-                    alignment:
-                        const {'initial', 'current'}.contains(columns[column])
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
+                    alignment: const {'initial', 'boxes', 'current'}
+                            .contains(columns[column])
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
                     child: child)));
         Widget value(String text, {String? tooltip}) => Tooltip(
             message: tooltip ?? text,
             child: Text(text,
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: body));
+        Widget heading(int i) {
+          final column = columns[i];
+          final sortable =
+              const {'received', 'initial', 'boxes'}.contains(column);
+          final active = _ledgerSort == column;
+          final text = Text(labels[i],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: body.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: active ? colors.primary : colors.onSurface));
+          if (!sortable) return text;
+          final label = labels[i];
+          final state = active ? (_ledgerAscending ? '升序' : '降序') : '默认';
+          return Tooltip(
+              message: '$label：$state，点击按升序、降序、默认循环',
+              child: InkWell(
+                  onTap: () => _sortLedger(column),
+                  child: Semantics(
+                      button: true,
+                      label: '$label排序',
+                      value: state,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Flexible(child: text),
+                        if (active) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                              _ledgerAscending
+                                  ? Icons.arrow_upward
+                                  : Icons.arrow_downward,
+                              size: 14,
+                              color: colors.primary),
+                        ],
+                      ]))));
+        }
+
         return Scrollbar(
             controller: _ledgerHorizontal,
             thumbVisibility: true,
@@ -408,11 +508,7 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                               cell(
                                   i,
                                   ValueKey('base-ledger-heading-${columns[i]}'),
-                                  Text(labels[i],
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: body.copyWith(
-                                          fontWeight: FontWeight.w600))),
+                                  heading(i)),
                           ])),
                       Expanded(
                           child: ListView.builder(
@@ -436,7 +532,11 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                                           batch: r.batch.actualBatch,
                                           style: body)),
                                   value(r.batch.dateBatch),
+                                  value(r.batch.receivedAt == null
+                                      ? '—'
+                                      : desktopDate(r.batch.receivedAt!)),
                                   Text('${r.batch.initialBoxes}', style: body),
+                                  Text('${r.currentBoxes}', style: body),
                                   Text('${r.totalPieces}', style: body),
                                   value(r.batch.location ?? '—'),
                                 ];
