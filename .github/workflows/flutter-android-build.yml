@@ -1,5 +1,5 @@
 name: JIEMEI Android CI & Release
-run-name: '安卓 V4.10.4 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
+run-name: '安卓 V4.10.5 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
 
 on:
   push:
@@ -80,7 +80,7 @@ jobs:
       - name: Android update regression
         run: flutter test test/android_update_release_test.dart
       - name: Attendance automatic backup regressions
-        run: flutter test test/attendance_auto_backup_test.dart test/cloud_auto_backup_service_test.dart
+        run: flutter test test/cloud_account_storage_test.dart test/cloud_backup_groups_test.dart test/attendance_auto_backup_test.dart test/cloud_auto_backup_service_test.dart
 
       - name: Configure release signing
         working-directory: .

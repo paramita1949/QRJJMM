@@ -1,3 +1,4 @@
+import 'cloud_backup_groups.dart';
 import 'dart:async';
 import 'package:jiemei_secure_backup/jiemei_secure_backup.dart';
 import 'dart:io';
@@ -195,8 +196,9 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
       onRestoreBackup: _cloudSession == null
           ? null
           : (backup) => _confirmAndRestoreCloudBackup(backup: backup),
-      onManageAccounts:
-          _cloudSession?.canUpload == true ? _showCloudAccountManager : null,
+      onManageAccounts: _cloudSession?.canManageAccounts == true
+          ? _showCloudAccountManager
+          : null,
     );
   }
 
@@ -781,7 +783,7 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
 
   Future<void> _showCloudAccountManager() async {
     final session = _cloudSession;
-    if (session == null || !session.canUpload) {
+    if (session == null || !session.canManageAccounts) {
       return;
     }
     await showDialog<void>(
@@ -827,7 +829,7 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
       builder: (context) => AlertDialog(
         title: const Text('上传到云端'),
         content: const Text(
-          '将用本机当前数据和 AI 配置覆盖云端备份。其他手机下载后会变成本机当前数据，是否继续？',
+          '将为当前账号新增一条云端备份，不覆盖其他账号记录。是否继续？',
         ),
         actions: [
           TextButton(
@@ -850,7 +852,7 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
       _statusText = '正在生成云备份...';
     });
     try {
-      final package = await _backupService.createSharePackage();
+      final package = await _backupService.createCloudPackage();
       await _cloudBackupService.uploadPackage(
         session: session,
         packageFile: File(package.filePath),
@@ -1984,7 +1986,7 @@ class _CloudAccountFormDialog extends StatefulWidget {
 
 class _CloudAccountFormDialogState extends State<_CloudAccountFormDialog> {
   late final TextEditingController _emailController;
-  final _passwordController = TextEditingController(text: 'qqmima');
+  final _passwordController = TextEditingController();
   var _role = CloudBackupRole.viewer;
   String? _errorText;
 
@@ -2040,8 +2042,7 @@ class _CloudAccountFormDialogState extends State<_CloudAccountFormDialog> {
             TextField(
               controller: _passwordController,
               decoration: InputDecoration(
-                labelText: widget.fixedEmail ? '新密码' : '初始密码',
-                helperText: widget.fixedEmail ? null : '默认可填 qqmima',
+                labelText: widget.fixedEmail ? '新密码' : '密码',
               ),
             ),
             if (!widget.fixedEmail) ...[
@@ -2205,7 +2206,8 @@ class _CloudBackupPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          if (current?.canUpload == true && onManageAccounts != null) ...[
+          if (current?.canManageAccounts == true &&
+              onManageAccounts != null) ...[
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -2303,7 +2305,7 @@ class _CloudBackupHistoryList extends StatelessWidget {
       return const Align(
         alignment: Alignment.centerLeft,
         child: Text(
-          '正在读取最近5次备份...',
+          '正在读取备份分组...',
           style: TextStyle(
             color: AppTheme.textSecondary,
             fontSize: 12,
@@ -2316,7 +2318,7 @@ class _CloudBackupHistoryList extends StatelessWidget {
       return const Align(
         alignment: Alignment.centerLeft,
         child: Text(
-          '暂无历史备份，上传后会保留最近5次。',
+          '暂无云端备份。',
           style: TextStyle(
             color: AppTheme.textSecondary,
             fontSize: 12,
@@ -2325,53 +2327,11 @@ class _CloudBackupHistoryList extends StatelessWidget {
         ),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '最近5次备份',
-          style: TextStyle(
-            color: AppTheme.textPrimary,
-            fontSize: 13,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 8),
-        ...backups.map(
-          (backup) => Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.history_rounded,
-                  size: 18,
-                  color: AppTheme.textSecondary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _formatSnapshotTime(backup.createdAt),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppTheme.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: restoring || onRestoreBackup == null
-                      ? null
-                      : () => onRestoreBackup!(backup),
-                  child: const Text('恢复'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
+    return CloudBackupGroups(
+        backups: backups,
+        busy: restoring,
+        onRestore: onRestoreBackup,
+        scroll: false);
   }
 }
 
@@ -2415,7 +2375,6 @@ class _CloudLoginDialogState extends State<_CloudLoginDialog> {
             keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(
               labelText: '账号',
-              hintText: 'admin@jiemei.com / role@jiemei.com',
             ),
           ),
           const SizedBox(height: 12),

@@ -15,6 +15,8 @@ import 'package:qrscan_flutter/features/transfer/cloud_backup_service.dart';
 import 'package:qrscan_flutter/features/transfer/cloud_auto_backup_service.dart';
 
 class _AttendanceCloud implements CloudBackupApi {
+  @override
+  String get sessionScope => 'attendance-fixture';
   List<int> bytes = [];
   String? downloadedPath;
   int uploads = 0;

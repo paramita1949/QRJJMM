@@ -73,7 +73,7 @@ void main() {
                 backupService: const _Backup(),
                 cloudBackupService: cloud,
                 initialCloudSession: const CloudBackupSession(
-                    email: 'admin@example.test',
+                    email: 'admin@jiemei.com',
                     role: CloudBackupRole.admin,
                     accessToken: 'fixture'))));
         await t.pumpAndSettle();

@@ -425,7 +425,7 @@ void main() {
         accessToken: 'test-token');
     await cloud.uploadPackage(
         session: login, packageFile: File(share.filePath));
-    expect(api.uploaded.length, 2);
+    expect(api.uploaded.length, 1);
     expect(api.uploaded.first, await File(share.filePath).readAsBytes());
     final target = await fixture('cloud_receiver', 99);
     final receiverCloud = CloudBackupService(

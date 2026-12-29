@@ -43,6 +43,8 @@ class CloudBackupSession {
   final String? refreshToken;
 
   bool get canUpload => role == CloudBackupRole.admin;
+  bool get canManageAccounts =>
+      canUpload && email.trim().toLowerCase() == 'admin@jiemei.com';
 
   Map<String, Object?> toJson() => {
         'email': email,
@@ -73,6 +75,18 @@ class CloudBackupRemoteBackup {
   final String fileName;
   final DateTime createdAt;
   final int? sizeBytes;
+  String get accountLabel =>
+      objectPath.startsWith('accounts/') ? objectPath.split('/')[1] : '历史共享';
+  String get displayName {
+    final parts = objectPath.split('/');
+    if (parts.length == 4 && parts.first == 'accounts') {
+      final sequence = int.tryParse(parts.last.split('.').first) ?? 1;
+      return '${parts[1]} ${parts[2]} $sequence';
+    }
+    if (!fileName.endsWith('.jiemei')) return fileName;
+    final date = createdAt.toLocal();
+    return '历史共享 ${date.year}.${date.month.toString().padLeft(2, '0')}.${date.day.toString().padLeft(2, '0')}';
+  }
 }
 
 class CloudManagedAccount {
@@ -241,7 +255,24 @@ class SupabaseCloudBackupApi implements CloudBackupApi {
     required File packageFile,
     String? objectPath,
   }) async {
-    final targetPath = objectPath ?? this.objectPath;
+    final allocation = objectPath == null
+        ? await _sendJson(
+            method: 'POST',
+            path: '/rest/v1/rpc/qrscan_reserve_backup',
+            headers: {
+              HttpHeaders.authorizationHeader: 'Bearer ${session.accessToken}',
+              'apikey': publishableKey
+            },
+            body: {},
+          )
+        : null;
+    final targetPath = objectPath ?? allocation?['object_path']?.toString();
+    if (targetPath == null ||
+        (objectPath == null &&
+            !RegExp(r'^accounts/[A-F0-9]{12}/[0-9.]+/[0-9]+[.]jiemei$')
+                .hasMatch(targetPath))) {
+      throw StateError('云端备份编号无效，未上传');
+    }
     final uri = _uri('/storage/v1/object/$bucketName/$targetPath');
     final client = _httpClient ?? HttpClient();
     try {
@@ -249,7 +280,8 @@ class SupabaseCloudBackupApi implements CloudBackupApi {
       request.headers
         ..set(HttpHeaders.authorizationHeader, 'Bearer ${session.accessToken}')
         ..set('apikey', publishableKey)
-        ..set('x-upsert', 'true')
+        ..set('x-upsert',
+            objectPath?.startsWith('attendance/') == true ? 'true' : 'false')
         ..set(HttpHeaders.contentTypeHeader, 'application/octet-stream');
       request.add(await packageFile.readAsBytes());
       final response = await request.close();
@@ -271,7 +303,11 @@ class SupabaseCloudBackupApi implements CloudBackupApi {
     required CloudBackupSession session,
     String? objectPath,
   }) async {
-    final targetPath = objectPath ?? this.objectPath;
+    final records = objectPath == null
+        ? await listBackups(session: session)
+        : const <CloudBackupRemoteBackup>[];
+    if (objectPath == null && records.isEmpty) throw StateError('暂无云端备份');
+    final targetPath = objectPath ?? records.first.objectPath;
     final uri =
         _uri('/storage/v1/object/authenticated/$bucketName/$targetPath');
     final client = _httpClient ?? HttpClient();
@@ -305,30 +341,27 @@ class SupabaseCloudBackupApi implements CloudBackupApi {
   }
 
   @override
-  Future<List<CloudBackupRemoteBackup>> listBackups({
-    required CloudBackupSession session,
-    int limit = 5,
-  }) async {
-    final response = await _sendJsonList(
-      method: 'POST',
-      path: '/storage/v1/object/list/$bucketName',
-      headers: {
-        HttpHeaders.authorizationHeader: 'Bearer ${session.accessToken}',
-        'apikey': publishableKey,
-      },
-      body: {
-        'prefix': 'history',
-        'limit': limit + 5,
-        'sortBy': {'column': 'name', 'order': 'desc'},
-      },
-    );
-    final backups = response
+  Future<List<CloudBackupRemoteBackup>> listBackups(
+      {required CloudBackupSession session, int limit = 5}) async {
+    final rows = await _sendJsonList(
+        method: 'POST',
+        path: '/rest/v1/rpc/qrscan_list_backups',
+        headers: {
+          HttpHeaders.authorizationHeader: 'Bearer ${session.accessToken}',
+          'apikey': publishableKey
+        },
+        body: {
+          'per_account_limit': limit
+        });
+    return rows
         .whereType<Map>()
-        .map(_remoteBackupFromJson)
-        .whereType<CloudBackupRemoteBackup>()
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return backups.take(limit).toList();
+        .map((r) => CloudBackupRemoteBackup(
+              objectPath: r['object_path'].toString(),
+              fileName: r['file_name'].toString(),
+              createdAt: DateTime.parse(r['created_at'].toString()),
+              sizeBytes: int.tryParse(r['size_bytes'].toString()),
+            ))
+        .toList();
   }
 
   @override
@@ -554,6 +587,9 @@ class SupabaseCloudBackupApi implements CloudBackupApi {
     required CloudBackupSession session,
     required Map<String, Object?> body,
   }) {
+    if (!session.canManageAccounts) {
+      return Future.error(const CloudBackupPermissionException());
+    }
     return _sendJson(
       method: 'POST',
       path: '/functions/v1/$accountManagerFunction',
@@ -735,19 +771,8 @@ class CloudBackupService {
       }
       await _withFreshSession(session, (freshSession) async {
         _checkVault(vault, generation);
-        await api.uploadPackage(
-          session: freshSession,
-          packageFile: uploadFile,
-          objectPath: SupabaseCloudBackupApi.defaultObjectPath,
-        );
+        await api.uploadPackage(session: freshSession, packageFile: uploadFile);
         _checkVault(vault, generation);
-        await api.uploadPackage(
-          session: freshSession,
-          packageFile: uploadFile,
-          objectPath: _historyObjectPath((nowProvider ?? DateTime.now)()),
-        );
-        _checkVault(vault, generation);
-        await _pruneHistory(freshSession);
       });
     } finally {
       await stage?.delete(recursive: true);
@@ -813,39 +838,10 @@ class CloudBackupService {
     }
   }
 
-  Future<List<CloudBackupRemoteBackup>> listBackups({
-    required CloudBackupSession session,
-    int limit = 5,
-  }) async {
-    final backups = await _withFreshSession(
-      session,
-      (freshSession) => api.listBackups(session: freshSession, limit: limit),
-    );
-    if (backups.isNotEmpty) {
-      return backups;
-    }
-    try {
-      await _withFreshSession(
-        session,
-        (freshSession) => api.downloadPackage(
-          session: freshSession,
-          objectPath: SupabaseCloudBackupApi.defaultObjectPath,
-        ),
-      );
-      return [
-        CloudBackupRemoteBackup(
-          objectPath: SupabaseCloudBackupApi.defaultObjectPath,
-          fileName: p.basename(SupabaseCloudBackupApi.defaultObjectPath),
-          createdAt: (nowProvider ?? DateTime.now)(),
-        ),
-      ];
-    } on CloudBackupRequestException catch (error) {
-      if (error.statusCode == 404) {
-        return const [];
-      }
-      rethrow;
-    }
-  }
+  Future<List<CloudBackupRemoteBackup>> listBackups(
+          {required CloudBackupSession session, int limit = 5}) =>
+      _withFreshSession(
+          session, (fresh) => api.listBackups(session: fresh, limit: limit));
 
   Future<List<CloudBackupRemoteBackup>> listAttendanceBackups({
     required CloudBackupSession session,
@@ -1152,9 +1148,6 @@ class CloudBackupService {
         '${pad2(value.hour)}${pad2(value.minute)}${pad2(value.second)}';
   }
 
-  String _historyObjectPath(DateTime value) =>
-      'history/${_fileStamp(value)}-jiemei-backup.jiemei';
-
   static String attendanceObjectPath(String accountKey) =>
       'attendance/${_safeAccountPath(accountKey)}/latest.attendance.json';
 
@@ -1162,19 +1155,6 @@ class CloudBackupService {
     final normalized = accountKey.trim().toLowerCase();
     final effective = normalized.isEmpty ? 'local' : normalized;
     return Uri.encodeComponent(effective);
-  }
-
-  Future<void> _pruneHistory(CloudBackupSession session) async {
-    final backups = await api.listBackups(session: session, limit: 100);
-    if (backups.length <= 5) {
-      return;
-    }
-    final sorted = [...backups]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    await api.deleteBackups(
-      session: session,
-      objectPaths: sorted.skip(5).map((backup) => backup.objectPath).toList(),
-    );
   }
 }
 

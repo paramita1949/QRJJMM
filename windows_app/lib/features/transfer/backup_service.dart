@@ -919,6 +919,80 @@ class BackupService {
     );
   }
 
+  /// Cloud exchange uses the same authenticated portable format as mobile,
+  /// without adding a local login/vault requirement to desktop.
+  Future<SharePackageResult> createCloudPackage() async {
+    final session = _activeSession();
+    if (session != null) return _createEncryptedShare(session, null);
+    final source = await _databaseFile();
+    if (!await source.exists()) throw BackupSourceMissingException(source.path);
+    _requirePlainFixture(source);
+    final crypto = await (backupCryptoProvider?.call() ?? NativeCrypto.open());
+    final docs = await _documentsDirectory();
+    final parent = Directory(p.join(docs.path, 'cloud_uploads'));
+    await parent.create(recursive: true);
+    final stage = await parent.createTemp('package-');
+    final scratch =
+        await Directory.systemTemp.createTemp('jiemei-cloud-snapshot-');
+    try {
+      final encoded = await AppBackupCodec(crypto).encodePayload((key) async {
+        _guardSession(null, null);
+        final snapshot = File(p.join(scratch.path, 'snapshot.sqlite'));
+        final db = _openDatabase(source);
+        sqlite.Database? memory;
+        try {
+          // The live desktop handle is opened without SQLITE_OPEN_CREATE;
+          // its ATTACH would inherit that flag and refuse a new snapshot.
+          // SQLite backup gives a consistent RAM snapshot with normal flags.
+          memory = sqlite.sqlite3.copyIntoMemory(db);
+          memory.execute('PRAGMA temp_store = MEMORY');
+          CipherDatabase.exportSnapshot(memory, snapshot.path, key);
+        } finally {
+          memory?.close();
+          db.close();
+        }
+        final config = await SecurityFiles.readText(await _aiConfigFile());
+        final attachments = <String, Uint8List>{};
+        final folder = Directory(p.join(docs.path, 'attachments'));
+        if (await FileSystemEntity.type(folder.path, followLinks: false) ==
+            FileSystemEntityType.link) {
+          throw StateError('附件目录不能是链接');
+        }
+        if (await folder.exists()) {
+          await for (final entry
+              in folder.list(recursive: true, followLinks: false)) {
+            if (entry is Link) throw StateError('附件不能是链接');
+            if (entry is! File) continue;
+            final name =
+                p.split(p.relative(entry.path, from: docs.path)).join('/');
+            attachments[name] = await _boundedBytes(entry);
+          }
+        }
+        return PortableBackup(
+                snapshot: await snapshot.readAsBytes(),
+                schemaVersion: sqliteSchemaVersion,
+                appVersion: appVersion,
+                config: config == null
+                    ? null
+                    : PortableBackup.sanitizeConfig(config),
+                attachments: attachments)
+            .encode();
+      });
+      _guardSession(null, null);
+      final file = File(p.join(stage.path, 'backup.jiemei'));
+      await file.writeAsBytes(encoded, flush: true);
+      return SharePackageResult(
+          fileName: 'backup.jiemei',
+          filePath: file.path,
+          createdAt: (nowProvider ?? DateTime.now)());
+    } catch (_) {
+      await stage.delete(recursive: true);
+      rethrow;
+    } finally {
+      await scratch.delete(recursive: true);
+    }
+  }
+
   Future<SharePackageResult> createSharePackage({String? snapshotPath}) async {
     final session = _activeSession();
     if (session != null) return _createEncryptedShare(session, snapshotPath);

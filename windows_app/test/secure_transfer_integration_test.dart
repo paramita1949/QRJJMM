@@ -259,6 +259,21 @@ void main() {
     await expectLater(receiver.importSharedBackupPackage(bad.path),
         throwsA(isA<BackupAuthenticationException>()));
     expect(await target.readAsBytes(), before);
+    final desktopPackage = await receiver.createCloudPackage();
+    expect(
+        PortableBackup.isBuiltInEnvelope(
+            await File(desktopPackage.filePath).readAsBytes()),
+        isTrue);
+    final desktopCloud = CloudBackupService(
+        api: api,
+        documentsDirectoryProvider: () async => root,
+        backupCryptoProvider: () async => crypto);
+    await desktopCloud.uploadPackage(
+        session: login, packageFile: File(desktopPackage.filePath));
+    expect(api.uploaded.length, 1);
+    final mobile = await fixture('mobile_roundtrip', 99);
+    await service(mobile).importSharedBackupPackage(desktopPackage.filePath);
+    expect(stock(mobile), 580);
   });
 
   void checkDestination(VaultSession vault) {
@@ -472,7 +487,7 @@ void main() {
         accessToken: 'test-token');
     await cloud.uploadPackage(
         session: login, packageFile: File(share.filePath));
-    expect(api.uploaded.length, 2);
+    expect(api.uploaded.length, 1);
     expect(api.uploaded.first, await File(share.filePath).readAsBytes());
     final target = await fixture('cloud_receiver', 99);
     final receiverCloud = CloudBackupService(

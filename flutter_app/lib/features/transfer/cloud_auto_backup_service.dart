@@ -43,7 +43,6 @@ class CloudAutoBackupService {
     final now = (_nowProvider ?? DateTime.now)();
     final state = await _readState();
 
-    final businessDue = _isDue(state.lastBusinessRunAt, now);
     final cloudService = _cloudBackupService ??
         CloudBackupService(api: SupabaseCloudBackupApi());
     final session = await cloudService.loadSavedSession();
@@ -51,6 +50,10 @@ class CloudAutoBackupService {
       return const CloudAutoBackupResult.skipped('no_cloud_session');
     }
 
+    final businessAccountKey =
+        '${cloudService.api.sessionScope}|${session.email.trim().toLowerCase()}';
+    final businessDue =
+        _isDue(_parseDate(state.businessRuns[businessAccountKey]), now);
     var businessUploaded = false;
     var attendanceUploaded = false;
     String? attendanceAccountKey;
@@ -64,7 +67,7 @@ class CloudAutoBackupService {
               databaseFileName: 'jiemei.sqlite',
               nowProvider: _nowProvider,
             );
-        final package = await backupService.createSharePackage();
+        final package = await backupService.createCloudPackage();
         await cloudService.uploadPackage(
           session: session,
           packageFile: File(package.filePath),
@@ -113,7 +116,14 @@ class CloudAutoBackupService {
     if (businessUploaded || attendanceUploaded) {
       await _writeState(
         _CloudAutoBackupState(
+          businessRuns: {
+            ...state.businessRuns,
+            if (businessUploaded) businessAccountKey: now.toIso8601String()
+          },
           lastBusinessRunAt: businessUploaded ? now : state.lastBusinessRunAt,
+          lastBusinessAccountKey: businessUploaded
+              ? businessAccountKey
+              : state.lastBusinessAccountKey,
           lastAttendanceRunAt:
               attendanceUploaded ? now : state.lastAttendanceRunAt,
           lastAttendanceAccountKey:
@@ -148,7 +158,10 @@ class CloudAutoBackupService {
       final decoded = jsonDecode(await SecurityFiles.readText(file) ?? '');
       if (decoded is Map<String, dynamic>) {
         return _CloudAutoBackupState(
+          businessRuns:
+              Map<String, String>.from(decoded['businessRuns'] as Map? ?? {}),
           lastBusinessRunAt: _parseDate(decoded['lastBusinessRunAt']),
+          lastBusinessAccountKey: decoded['lastBusinessAccountKey'] as String?,
           lastAttendanceRunAt: _parseDate(decoded['lastAttendanceRunAt']),
           lastAttendanceAccountKey:
               decoded['lastAttendanceAccountKey'] as String?,
@@ -166,7 +179,9 @@ class CloudAutoBackupService {
     await SecurityFiles.writeText(
         file,
         jsonEncode({
+          'businessRuns': state.businessRuns,
           'lastBusinessRunAt': state.lastBusinessRunAt?.toIso8601String(),
+          'lastBusinessAccountKey': state.lastBusinessAccountKey,
           'lastAttendanceRunAt': state.lastAttendanceRunAt?.toIso8601String(),
           'lastAttendanceAccountKey': state.lastAttendanceAccountKey,
           'lastAttendanceFingerprint': state.lastAttendanceFingerprint,
@@ -208,13 +223,17 @@ class CloudAutoBackupResult {
 
 class _CloudAutoBackupState {
   const _CloudAutoBackupState({
+    this.businessRuns = const {},
     this.lastBusinessRunAt,
+    this.lastBusinessAccountKey,
     this.lastAttendanceRunAt,
     this.lastAttendanceAccountKey,
     this.lastAttendanceFingerprint,
   });
 
   final DateTime? lastBusinessRunAt;
+  final Map<String, String> businessRuns;
+  final String? lastBusinessAccountKey;
   final DateTime? lastAttendanceRunAt;
   final String? lastAttendanceAccountKey;
   final String? lastAttendanceFingerprint;

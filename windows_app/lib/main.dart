@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+import 'package:qrscan_windows/features/transfer/backup_service.dart';
+import 'package:qrscan_windows/features/transfer/cloud_backup_service.dart';
+import 'package:qrscan_windows/features/transfer/cloud_auto_backup_service.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:jiemei_secure_backup/jiemei_secure_backup.dart'
     show NativeCrypto;
@@ -46,7 +50,30 @@ class QrScanApp extends StatefulWidget {
   State<QrScanApp> createState() => _QrScanAppState();
 }
 
-class _QrScanAppState extends State<QrScanApp> {
+class _QrScanAppState extends State<QrScanApp> with WidgetsBindingObserver {
+  Timer? _cloudTimer;
+  DateTime? _lastCloudAttempt;
+  final _cloudAuto = DesktopCloudAutoBackupService(
+      backupService: const BackupService(databaseFileName: 'jiemei.sqlite'),
+      cloudService: CloudBackupService(api: SupabaseCloudBackupApi()));
+  Future<void> _checkCloudBackup() async {
+    // A failed network request is retried, but not every minute indefinitely.
+    final now = DateTime.now();
+    if (_lastCloudAttempt != null &&
+        now.difference(_lastCloudAttempt!) < const Duration(minutes: 5)) {
+      return;
+    }
+    _lastCloudAttempt = now;
+    try {
+      await _cloudAuto.runIfDue();
+    } catch (_) {/* Retry while running/resumed. */}
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_checkCloudBackup());
+  }
+
   late AppDatabase _database;
   int _databaseVersion = 0;
   DesktopPreferences? _desktopPreferences;
@@ -54,6 +81,12 @@ class _QrScanAppState extends State<QrScanApp> {
   @override
   void initState() {
     super.initState();
+    if (widget.licenseClient != null && widget.database == null) {
+      WidgetsBinding.instance.addObserver(this);
+      unawaited(_checkCloudBackup());
+      _cloudTimer = Timer.periodic(
+          const Duration(minutes: 5), (_) => unawaited(_checkCloudBackup()));
+    }
     _database = widget.database ?? AppDatabase();
     _desktopPreferences = widget.desktopPreferences ?? DesktopPreferences();
     if (widget.desktopPreferences == null) {
@@ -74,6 +107,8 @@ class _QrScanAppState extends State<QrScanApp> {
 
   @override
   void dispose() {
+    _cloudTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     if (widget.database == null) {
       _database.close();
     }

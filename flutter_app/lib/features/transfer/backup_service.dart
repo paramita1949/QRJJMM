@@ -1050,6 +1050,8 @@ class BackupService {
     );
   }
 
+  Future<SharePackageResult> createCloudPackage() => createSharePackage();
+
   Future<SharePackageResult> createSharePackage({String? snapshotPath}) async {
     final session = _activeSession();
     if (session != null) return _createEncryptedShare(session, snapshotPath);

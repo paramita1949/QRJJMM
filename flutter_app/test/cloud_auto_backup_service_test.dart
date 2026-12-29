@@ -26,6 +26,29 @@ void main() {
     }
   });
 
+  test('switching A B A keeps an independent daily business clock', () async {
+    final backup = _FakeBackupService(tempDir);
+    final cloud = _FakeCloudBackupService(
+        session: const CloudBackupSession(
+            email: 'a@example.test',
+            role: CloudBackupRole.admin,
+            accessToken: 'a'));
+    final service = CloudAutoBackupService(
+        database: database,
+        backupService: backup,
+        cloudBackupService: cloud,
+        documentsDirectoryProvider: () async => tempDir,
+        nowProvider: () => DateTime(2026, 12, 29));
+    expect((await service.runIfDue()).businessUploaded, isTrue);
+    cloud.session = const CloudBackupSession(
+        email: 'b@example.test', role: CloudBackupRole.admin, accessToken: 'b');
+    expect((await service.runIfDue()).businessUploaded, isTrue);
+    cloud.session = const CloudBackupSession(
+        email: 'a@example.test', role: CloudBackupRole.admin, accessToken: 'a');
+    expect((await service.runIfDue()).businessUploaded, isFalse);
+    expect(cloud.uploadPackageCalls, 2);
+  });
+
   test('uploads business and attendance once per interval', () async {
     final backupService = _FakeBackupService(tempDir);
     final cloudService = _FakeCloudBackupService(
@@ -124,7 +147,7 @@ class _FakeCloudBackupService extends CloudBackupService {
   _FakeCloudBackupService({required this.session})
       : super(api: SupabaseCloudBackupApi());
 
-  final CloudBackupSession? session;
+  CloudBackupSession? session;
   int uploadPackageCalls = 0;
   int uploadAttendanceCalls = 0;
   final attendanceAccountKeys = <String>[];
