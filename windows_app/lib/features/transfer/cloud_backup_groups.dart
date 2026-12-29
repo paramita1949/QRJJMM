@@ -28,9 +28,14 @@ class _CloudBackupGroupsState extends State<CloudBackupGroups> {
     return text.replaceFirst(' ', ' · ');
   }
 
-  Widget _row(BuildContext context, CloudBackupRemoteBackup b) {
+  Widget _row(BuildContext context, CloudBackupRemoteBackup b,
+      {required double titleWidth,
+      required double timeWidth,
+      required double sizeWidth,
+      required double actionWidth}) {
     final colors = Theme.of(context).colorScheme;
-    final time = '${b.createdAt.toLocal().hour.toString().padLeft(2, '0')}:${b.createdAt.toLocal().minute.toString().padLeft(2, '0')}';
+    final time =
+        '${b.createdAt.toLocal().hour.toString().padLeft(2, '0')}:${b.createdAt.toLocal().minute.toString().padLeft(2, '0')}';
     final size = '${((b.sizeBytes ?? 0) / 1024).toStringAsFixed(0)} KB';
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return Container(
@@ -41,54 +46,82 @@ class _CloudBackupGroupsState extends State<CloudBackupGroups> {
           border: Border(
               bottom: BorderSide(
                   color: colors.outlineVariant.withValues(alpha: 0.55)))),
-      child: LayoutBuilder(
-          builder: (context, c) => Tooltip(
-              message: '${b.displayName} · $time · $size',
-              child: Row(children: [
-                Expanded(
-                    child: Text(_shortName(b),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            fontFeatures: [FontFeature.tabularFigures()]))),
-                if (c.maxWidth >= 240 * scale) ...[
-                  const SizedBox(width: 8),
-                  Text(time,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: colors.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()]))
-                ],
-                if (c.maxWidth >= 310 * scale) ...[
-                  const SizedBox(width: 10),
-                  Text(size,
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: colors.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()]))
-                ],
-                const SizedBox(width: 8),
-                TextButton(
-                    key: ValueKey('restore:${b.objectPath}'),
-                    onPressed: widget.busy || widget.onRestore == null
-                        ? null
-                        : () => widget.onRestore!(b),
-                    style: TextButton.styleFrom(
-                        minimumSize: const Size(44, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.standard,
-                        textStyle: Theme.of(context)
-                            .textTheme
-                            .labelLarge
-                            ?.copyWith(
-                                fontSize: 13, fontWeight: FontWeight.w600),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6))),
-                    child: const Text('恢复')),
-              ]))),
+      child: LayoutBuilder(builder: (context, c) {
+        final showTime = c.maxWidth >= 240 * scale;
+        final showSize = c.maxWidth >= 310 * scale;
+        // Size the desktop record from its text, not the remaining screen.
+        final contentWidth = titleWidth +
+            actionWidth +
+            8 +
+            (showTime ? timeWidth + 8 : 0) +
+            (showSize ? sizeWidth + 10 : 0);
+        return Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+                width: contentWidth.clamp(0.0, c.maxWidth),
+                child: Tooltip(
+                    message: '${b.displayName} · $time · $size',
+                    child: Row(children: [
+                      Expanded(
+                          child: Text(_shortName(b),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  fontFeatures: [
+                                    FontFeature.tabularFigures()
+                                  ]))),
+                      if (showTime) ...[
+                        const SizedBox(width: 8),
+                        SizedBox(
+                            width: timeWidth,
+                            child: Text(time,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: colors.onSurfaceVariant,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ])))
+                      ],
+                      if (showSize) ...[
+                        const SizedBox(width: 10),
+                        SizedBox(
+                            width: sizeWidth,
+                            child: Text(size,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: colors.onSurfaceVariant,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ])))
+                      ],
+                      const SizedBox(width: 8),
+                      SizedBox(
+                          width: actionWidth,
+                          child: TextButton(
+                              key: ValueKey('restore:${b.objectPath}'),
+                              onPressed: widget.busy || widget.onRestore == null
+                                  ? null
+                                  : () => widget.onRestore!(b),
+                              style: TextButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 4),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  visualDensity: VisualDensity.standard,
+                                  textStyle: Theme.of(context)
+                                      .textTheme
+                                      .labelLarge
+                                      ?.copyWith(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(6))),
+                              child: const Text('恢复'))),
+                    ]))));
+      }),
     );
   }
 
@@ -102,6 +135,52 @@ class _CloudBackupGroupsState extends State<CloudBackupGroups> {
     final records =
         widget.backups.where((b) => b.accountLabel == selected).toList();
     final colors = Theme.of(context).colorScheme;
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+          text: TextSpan(
+              text: text,
+              style: DefaultTextStyle.of(context).style.merge(style)),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1)
+        ..layout();
+      final width = painter.width.ceilToDouble();
+      painter.dispose();
+      return width;
+    }
+
+    double widest(Iterable<String> values, TextStyle style) => values
+        .map((v) => measure(v, style))
+        .fold<double>(0, (a, b) => a > b ? a : b);
+    final titleWidth = widest(
+        records.map(_shortName),
+        const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            fontFeatures: [FontFeature.tabularFigures()]));
+    final timeWidth = widest(
+        records.map((b) =>
+            '${b.createdAt.toLocal().hour.toString().padLeft(2, '0')}:${b.createdAt.toLocal().minute.toString().padLeft(2, '0')}'),
+        const TextStyle(
+            fontSize: 12, fontFeatures: [FontFeature.tabularFigures()]));
+    final sizeWidth = widest(
+        records
+            .map((b) => '${((b.sizeBytes ?? 0) / 1024).toStringAsFixed(0)} KB'),
+        const TextStyle(
+            fontSize: 11, fontFeatures: [FontFeature.tabularFigures()]));
+    final actionTextWidth = measure(
+            '恢复',
+            Theme.of(context)
+                .textTheme
+                .labelLarge!
+                .copyWith(fontSize: 13, fontWeight: FontWeight.w600)) +
+        8;
+    final actionWidth = actionTextWidth < 44 ? 44.0 : actionTextWidth;
+    Widget row(CloudBackupRemoteBackup b) => _row(context, b,
+        titleWidth: titleWidth,
+        timeWidth: timeWidth,
+        sizeWidth: sizeWidth,
+        actionWidth: actionWidth);
     return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -149,9 +228,9 @@ class _CloudBackupGroupsState extends State<CloudBackupGroups> {
             Expanded(
                 child: ListView.builder(
                     itemCount: records.length,
-                    itemBuilder: (_, i) => _row(context, records[i])))
+                    itemBuilder: (_, i) => row(records[i])))
           else
-            ...records.map((b) => _row(context, b)),
+            ...records.map(row),
         ]);
   }
 }
