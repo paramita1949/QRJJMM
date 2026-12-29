@@ -59,6 +59,7 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
   late final BackupService _backupService;
   late final LanTransferService _lanTransferService;
   late final CloudBackupService _cloudBackupService;
+  String? _selectedCloudGroup;
 
   bool _creatingBackup = false;
   bool _resettingDatabase = false;
@@ -187,6 +188,7 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
       restoring: _cloudRestoring,
       loadingBackups: _loadingCloudBackups,
       backups: _cloudBackups,
+      onSelectGroup: (group) => setState(() => _selectedCloudGroup = group),
       onLogin: _showCloudLoginDialog,
       onLogout: _logoutCloudBackup,
       onUpload: _cloudSession?.canUpload == true
@@ -861,7 +863,7 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
         return;
       }
       await _loadCloudBackups(session);
-      setState(() => _statusText = '云端上传完成：${package.fileName}');
+      setState(() => _statusText = '云端备份已保存');
       _showSnack('云端上传已完成');
     } on BackupSourceMissingException {
       _showSnack('当前数据库不存在，无法上传');
@@ -896,13 +898,16 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
     if (session == null) {
       return;
     }
+    if (backup == null && _cloudBackups.isNotEmpty) {
+      backup = _cloudBackups.firstWhere(
+          (b) => b.accountLabel == _selectedCloudGroup,
+          orElse: () => _cloudBackups.first);
+    }
     DebugEventLog.add(
       'CLOUD_RESTORE',
       'begin selection=${backup == null ? 'latest' : 'history'} vault=${vault?.runtimeType ?? 'none'} generation=$generation',
     );
-    final backupText = backup == null
-        ? '云端最新备份'
-        : '云端备份 ${_formatSnapshotTime(backup.createdAt)}';
+    final backupText = backup == null ? '云端最新备份' : '云端备份 ${backup.displayName}';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -2090,6 +2095,7 @@ class _CloudAccountFormDialogState extends State<_CloudAccountFormDialog> {
 
 class _CloudBackupPanel extends StatelessWidget {
   const _CloudBackupPanel({
+    this.onSelectGroup,
     required this.loading,
     required this.session,
     required this.signingIn,
@@ -2105,6 +2111,7 @@ class _CloudBackupPanel extends StatelessWidget {
     required this.onManageAccounts,
   });
 
+  final ValueChanged<String>? onSelectGroup;
   final bool loading;
   final CloudBackupSession? session;
   final bool signingIn;
@@ -2273,6 +2280,7 @@ class _CloudBackupPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 _CloudBackupHistoryList(
+                  onSelectGroup: onSelectGroup,
                   loading: loadingBackups,
                   restoring: restoring,
                   backups: backups,
@@ -2288,12 +2296,14 @@ class _CloudBackupPanel extends StatelessWidget {
 
 class _CloudBackupHistoryList extends StatelessWidget {
   const _CloudBackupHistoryList({
+    this.onSelectGroup,
     required this.loading,
     required this.restoring,
     required this.backups,
     required this.onRestoreBackup,
   });
 
+  final ValueChanged<String>? onSelectGroup;
   final bool loading;
   final bool restoring;
   final List<CloudBackupRemoteBackup> backups;
@@ -2328,6 +2338,7 @@ class _CloudBackupHistoryList extends StatelessWidget {
       );
     }
     return CloudBackupGroups(
+        onSelectGroup: onSelectGroup,
         backups: backups,
         busy: restoring,
         onRestore: onRestoreBackup,

@@ -7,11 +7,13 @@ class CloudBackupGroups extends StatefulWidget {
       required this.backups,
       required this.busy,
       required this.onRestore,
-      this.scroll = true});
+      this.scroll = true,
+      this.onSelectGroup});
   final List<CloudBackupRemoteBackup> backups;
   final bool busy;
   final ValueChanged<CloudBackupRemoteBackup>? onRestore;
   final bool scroll;
+  final ValueChanged<String>? onSelectGroup;
   @override
   State<CloudBackupGroups> createState() => _CloudBackupGroupsState();
 }
@@ -67,7 +69,10 @@ class _CloudBackupGroupsState extends State<CloudBackupGroups> {
                       selected: group == selected,
                       onSelected: widget.busy
                           ? null
-                          : (_) => setState(() => _selected = group)),
+                          : (_) => setState(() {
+                                _selected = group;
+                                widget.onSelectGroup?.call(group);
+                              })),
               ])),
           if (widget.scroll)
             Expanded(

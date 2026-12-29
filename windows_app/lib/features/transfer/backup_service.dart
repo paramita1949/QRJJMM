@@ -203,8 +203,9 @@ class BackupService {
   }
 
   Future<Map<String, Uint8List>> _readPortableAttachments(
-      VaultSession session, int generation) async {
-    final directory = Directory(p.join(session.root.path, 'attachments'));
+      VaultSession? session, int? generation) async {
+    final root = session?.root ?? await _documentsDirectory();
+    final directory = Directory(p.join(root.path, 'attachments'));
     if (await FileSystemEntity.type(directory.path, followLinks: false) ==
         FileSystemEntityType.link) {
       throw StateError('附件目录不能是链接');
@@ -220,7 +221,8 @@ class BackupService {
       if (await entity.length() > PortableBackup.maximumBytes) {
         throw StateError('附件过大');
       }
-      final bytes = await session.readBytes(entity);
+      final bytes =
+          await (session?.readBytes(entity) ?? SecurityFiles.readBytes(entity));
       _guardSession(session, generation);
       total += bytes.length;
       if (total > PortableBackup.maximumBytes || files.length >= 253) {
@@ -952,22 +954,7 @@ class BackupService {
           db.close();
         }
         final config = await SecurityFiles.readText(await _aiConfigFile());
-        final attachments = <String, Uint8List>{};
-        final folder = Directory(p.join(docs.path, 'attachments'));
-        if (await FileSystemEntity.type(folder.path, followLinks: false) ==
-            FileSystemEntityType.link) {
-          throw StateError('附件目录不能是链接');
-        }
-        if (await folder.exists()) {
-          await for (final entry
-              in folder.list(recursive: true, followLinks: false)) {
-            if (entry is Link) throw StateError('附件不能是链接');
-            if (entry is! File) continue;
-            final name =
-                p.split(p.relative(entry.path, from: docs.path)).join('/');
-            attachments[name] = await _boundedBytes(entry);
-          }
-        }
+        final attachments = await _readPortableAttachments(null, null);
         return PortableBackup(
                 snapshot: await snapshot.readAsBytes(),
                 schemaVersion: sqliteSchemaVersion,

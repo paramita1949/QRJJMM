@@ -1132,7 +1132,7 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
         return;
       }
       await _loadCloudBackups(session);
-      setState(() => _statusText = '云端上传完成：${package.fileName}');
+      setState(() => _statusText = '云端备份已保存');
       _showSnack('云端上传已完成');
     } on BackupSourceMissingException {
       _showSnack('当前数据库不存在，无法上传');
@@ -1169,7 +1169,7 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
     }
     final backupText = backup == null
         ? '云端最新备份'
-        : '云端备份 ${_formatSnapshotTime(backup.createdAt)}';
+        : '云端备份 ${backup.displayName}';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
