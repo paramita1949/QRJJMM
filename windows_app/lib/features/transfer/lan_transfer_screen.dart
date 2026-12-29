@@ -2238,7 +2238,7 @@ class _CloudAccountFormDialog extends StatefulWidget {
 
 class _CloudAccountFormDialogState extends State<_CloudAccountFormDialog> {
   late final TextEditingController _emailController;
-  final _passwordController = TextEditingController(text: 'qqmima');
+  final _passwordController = TextEditingController();
   var _role = CloudBackupRole.viewer;
   String? _errorText;
 
@@ -2294,8 +2294,7 @@ class _CloudAccountFormDialogState extends State<_CloudAccountFormDialog> {
             TextField(
               controller: _passwordController,
               decoration: InputDecoration(
-                labelText: widget.fixedEmail ? '新密码' : '初始密码',
-                helperText: widget.fixedEmail ? null : '默认可填 qqmima',
+                labelText: widget.fixedEmail ? '新密码' : '密码',
               ),
             ),
             if (!widget.fixedEmail) ...[
