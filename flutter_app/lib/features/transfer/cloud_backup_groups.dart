@@ -30,7 +30,8 @@ class _CloudBackupGroupsState extends State<CloudBackupGroups> {
 
   Widget _row(BuildContext context, CloudBackupRemoteBackup b) {
     final colors = Theme.of(context).colorScheme;
-    final time = '${b.createdAt.toLocal().hour.toString().padLeft(2, '0')}:${b.createdAt.toLocal().minute.toString().padLeft(2, '0')}';
+    final time =
+        '${b.createdAt.toLocal().hour.toString().padLeft(2, '0')}:${b.createdAt.toLocal().minute.toString().padLeft(2, '0')}';
     final size = '${((b.sizeBytes ?? 0) / 1024).toStringAsFixed(0)} KB';
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return Container(
@@ -115,6 +116,11 @@ class _CloudBackupGroupsState extends State<CloudBackupGroups> {
                   separatorBuilder: (_, __) => const SizedBox(width: 6),
                   itemBuilder: (_, i) {
                     final group = groups[i];
+                    final isCurrent = widget.backups.any((b) =>
+                        b.accountLabel == group &&
+                        b.isCurrentAccount &&
+                        b.objectPath.startsWith('accounts/'));
+                    final label = isCurrent ? '本机' : group;
                     final active = group == selected;
                     return TextButton(
                         onPressed: widget.busy
@@ -143,7 +149,7 @@ class _CloudBackupGroupsState extends State<CloudBackupGroups> {
                                 : Colors.transparent,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(6))),
-                        child: Text(group));
+                        child: Tooltip(message: group, child: Text(label)));
                   })),
           if (widget.scroll)
             Expanded(

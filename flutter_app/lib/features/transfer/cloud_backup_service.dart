@@ -76,12 +76,14 @@ class CloudBackupRemoteBackup {
     required this.fileName,
     required this.createdAt,
     this.sizeBytes,
+    this.isCurrentAccount = false,
   });
 
   final String objectPath;
   final String fileName;
   final DateTime createdAt;
   final int? sizeBytes;
+  final bool isCurrentAccount;
   String get accountLabel =>
       objectPath.startsWith('accounts/') ? objectPath.split('/')[1] : '历史共享';
   String get displayName {
@@ -352,7 +354,7 @@ class SupabaseCloudBackupApi implements CloudBackupApi {
       {required CloudBackupSession session, int limit = 5}) async {
     final rows = await _sendJsonList(
         method: 'POST',
-        path: '/rest/v1/rpc/qrscan_list_backups',
+        path: '/rest/v1/rpc/qrscan_list_backups_desktop',
         headers: {
           HttpHeaders.authorizationHeader: 'Bearer ${session.accessToken}',
           'apikey': publishableKey
@@ -367,6 +369,7 @@ class SupabaseCloudBackupApi implements CloudBackupApi {
               fileName: r['file_name'].toString(),
               createdAt: DateTime.parse(r['created_at'].toString()),
               sizeBytes: int.tryParse(r['size_bytes'].toString()),
+              isCurrentAccount: r['is_current_account'] == true,
             ))
         .toList();
   }
