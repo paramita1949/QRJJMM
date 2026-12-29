@@ -31,12 +31,14 @@ void main() {
                     backups: [a, b],
                     busy: false,
                     onRestore: (r) => restored = r))));
-        expect(find.text('ABCDEF012345 2026.12.29 2'), findsOneWidget);
+        expect(find.text('2026.12.29 · 2'), findsOneWidget);
         expect(find.textContaining('.jiemei'), findsNothing);
+        await t.ensureVisible(find.text('123456ABCDEF'));
+        await t.pumpAndSettle();
         await t.tap(find.text('123456ABCDEF'));
         await t.pumpAndSettle();
-        expect(find.text('ABCDEF012345 2026.12.29 2'), findsNothing);
-        expect(find.text('123456ABCDEF 2026.12.29 1'), findsOneWidget);
+        expect(find.text('2026.12.29 · 2'), findsNothing);
+        expect(find.text('2026.12.29 · 1'), findsOneWidget);
         await t.tap(find.text('恢复'));
         expect(restored, same(b));
         print(

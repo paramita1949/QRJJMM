@@ -11,7 +11,6 @@ import 'package:qrscan_flutter/features/transfer/backup_service.dart';
 import 'package:qrscan_flutter/features/transfer/cloud_backup_service.dart';
 import 'package:qrscan_flutter/features/transfer/lan_transfer_service.dart';
 import 'package:qrscan_flutter/shared/theme/app_theme.dart';
-import 'package:qrscan_flutter/shared/widgets/page_title.dart';
 import 'package:qrscan_flutter/shared/utils/debug_event_log.dart';
 import 'package:qrscan_flutter/shared/platform/platform_capabilities.dart';
 import 'package:qrscan_flutter/shared/platform/file_export.dart';
@@ -152,16 +151,18 @@ class _LanTransferScreenState extends State<LanTransferScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 42),
           children: [
-            const PageTitle(
-              icon: Icons.backup_outlined,
-              title: '数据备份',
-            ),
-            const SizedBox(height: 16),
+            const Row(children: [
+              Icon(Icons.backup_outlined, size: 21),
+              SizedBox(width: 8),
+              Text('数据备份',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))
+            ]),
+            const SizedBox(height: 10),
             _BackupTabSwitch(
               selected: _selectedTab,
               onSelected: (tab) => setState(() => _selectedTab = tab),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             if (_selectedTab == _BackupTab.cloud) ...[
               _buildCloudBackupPage(),
               const SizedBox(height: 12),
@@ -2129,168 +2130,104 @@ class _CloudBackupPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = session;
-    final roleText = current == null
-        ? '未登录'
-        : current.canUpload
-            ? '可上传、可恢复'
-            : '只能恢复';
+    final busy = uploading || restoring || signingIn;
+    final colors = Theme.of(context).colorScheme;
+    final role = current?.canUpload == true ? '可上传、可恢复' : '仅恢复';
+    final smallButton = TextButton.styleFrom(
+        minimumSize: const Size(44, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle:
+            Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)));
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7EF),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.cloud_done_outlined,
-                  color: Color(0xFF168A4A),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.5))),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(Icons.cloud_outlined, size: 20, color: colors.primary),
+            const SizedBox(width: 8),
+            Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '云备份',
-                      style: TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      loading ? '正在读取账号...' : current?.email ?? '登录后使用云端备份',
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  const Text('云端备份',
+                      style:
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  Text(
+                      loading
+                          ? '正在读取账号…'
+                          : current == null
+                              ? '登录后使用云端备份'
+                              : '${current.email} · $role',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (current != null)
-                TextButton(
-                  onPressed:
-                      uploading || restoring || signingIn ? null : onLogout,
-                  child: const Text('退出'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: current?.canUpload == true
-                  ? const Color(0xFFF3F8FF)
-                  : const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              '权限：$roleText。云备份包含业务数据和 AI 配置。',
-              style: const TextStyle(
-                color: AppTheme.textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                height: 1.35,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (current?.canManageAccounts == true &&
-              onManageAccounts != null) ...[
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: uploading || restoring ? null : onManageAccounts,
-                icon: const Icon(Icons.manage_accounts_outlined),
-                label: const Text('账号管理'),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
+                      style: TextStyle(
+                          fontSize: 11, color: colors.onSurfaceVariant)),
+                ])),
+            if (current?.canManageAccounts == true && onManageAccounts != null)
+              IconButton(
+                  tooltip: '账号管理',
+                  onPressed: busy ? null : onManageAccounts,
+                  icon: const Icon(Icons.manage_accounts_outlined, size: 20),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 44, height: 44),
+                  padding: EdgeInsets.zero),
+            if (current != null)
+              TextButton(
+                  onPressed: busy ? null : onLogout,
+                  style: smallButton,
+                  child: const Text('退出')),
+          ]),
           if (current == null)
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: loading || signingIn ? null : onLogin,
-                icon: signingIn
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.login_rounded),
-                label: Text(signingIn ? '登录中...' : '登录云备份'),
-              ),
-            )
-          else
-            Column(
-              children: [
-                Row(
-                  children: [
-                    if (current.canUpload) ...[
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: uploading || restoring ? null : onUpload,
-                          icon: uploading
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.cloud_upload_outlined),
-                          label: Text(uploading ? '上传中...' : '上传到云端'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: uploading || restoring ? null : onRestore,
-                        icon: restoring
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.cloud_download_outlined),
-                        label: Text(restoring ? '恢复中...' : '恢复最新'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _CloudBackupHistoryList(
-                  onSelectGroup: onSelectGroup,
-                  loading: loadingBackups,
-                  restoring: restoring,
-                  backups: backups,
-                  onRestoreBackup: onRestoreBackup,
-                ),
+            Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                    onPressed: loading || signingIn ? null : onLogin,
+                    style: smallButton,
+                    icon: const Icon(Icons.login, size: 17),
+                    label: Text(signingIn ? '登录中…' : '登录云备份')))
+          else ...[
+            Row(children: [
+              if (current.canUpload) ...[
+                FilledButton.icon(
+                    onPressed: busy ? null : onUpload,
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: Theme.of(context)
+                            .textTheme
+                            .labelLarge
+                            ?.copyWith(
+                                fontSize: 13, fontWeight: FontWeight.w500),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6))),
+                    icon: const Icon(Icons.cloud_upload_outlined, size: 17),
+                    label: Text(uploading ? '上传中…' : '上传')),
+                const SizedBox(width: 8)
               ],
-            ),
-        ],
-      ),
-    );
+              TextButton.icon(
+                  onPressed: busy ? null : onRestore,
+                  style: smallButton,
+                  icon: const Icon(Icons.restore, size: 17),
+                  label: Text(restoring ? '恢复中…' : '恢复最新')),
+            ]),
+            const SizedBox(height: 4),
+            const Divider(height: 1),
+            _CloudBackupHistoryList(
+                onSelectGroup: onSelectGroup,
+                loading: loadingBackups,
+                restoring: restoring,
+                backups: backups,
+                onRestoreBackup: onRestoreBackup),
+          ],
+        ]));
   }
 }
 
@@ -2600,15 +2537,17 @@ class _BackupTabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(6),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: const BoxConstraints(minHeight: 44),
         decoration: BoxDecoration(
-          color: selected ? AppTheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
+          color: selected
+              ? AppTheme.primary.withValues(alpha: 0.08)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -2616,15 +2555,15 @@ class _BackupTabButton extends StatelessWidget {
             Icon(
               icon,
               size: 19,
-              color: selected ? Colors.white : AppTheme.textSecondary,
+              color: selected ? AppTheme.primary : AppTheme.textSecondary,
             ),
             const SizedBox(width: 7),
             Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : AppTheme.textPrimary,
+                color: selected ? AppTheme.primary : AppTheme.textPrimary,
                 fontSize: 14,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],

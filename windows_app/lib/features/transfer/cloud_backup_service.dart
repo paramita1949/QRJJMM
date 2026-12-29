@@ -9,6 +9,13 @@ import 'package:qrscan_windows/shared/platform/app_storage_paths.dart';
 typedef CloudDocumentsDirectoryProvider = Future<Directory> Function();
 typedef CloudNowProvider = DateTime Function();
 
+void _requireOwnAttendance(CloudBackupSession session, String accountKey) {
+  final owner = session.email.trim().toLowerCase();
+  if (owner.isEmpty || owner != accountKey.trim().toLowerCase()) {
+    throw const AttendanceBackupAccessException();
+  }
+}
+
 enum CloudBackupRole {
   admin,
   viewer;
@@ -742,6 +749,8 @@ class CloudBackupService {
     required String accountKey,
     required String jsonText,
   }) async {
+    _requireOwnAttendance(session, accountKey);
+    accountKey = session.email.trim().toLowerCase();
     final documentsDir = await _documentsDirectory();
     final cloudDir = Directory(p.join(documentsDir.path, 'cloud_backups'));
     await cloudDir.create(recursive: true);
@@ -827,6 +836,8 @@ class CloudBackupService {
     required CloudBackupSession session,
     required String accountKey,
   }) async {
+    _requireOwnAttendance(session, accountKey);
+    accountKey = session.email.trim().toLowerCase();
     final vault = VaultSession.active;
     final generation = vault?.generation;
     _checkVault(vault, generation);
@@ -968,6 +979,12 @@ class CloudBackupService {
     final effective = normalized.isEmpty ? 'local' : normalized;
     return Uri.encodeComponent(effective);
   }
+}
+
+class AttendanceBackupAccessException extends CloudBackupPermissionException {
+  const AttendanceBackupAccessException();
+  @override
+  String toString() => '仅允许访问当前登录账号的打卡云备份，请先切换到对应云账号';
 }
 
 class CloudBackupPermissionException implements Exception {

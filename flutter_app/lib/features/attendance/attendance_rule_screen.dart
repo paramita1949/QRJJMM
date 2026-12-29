@@ -361,6 +361,11 @@ class _AttendanceRuleScreenState extends State<AttendanceRuleScreen> {
         session: session,
         accountKey: widget.accountKey,
       );
+      final current = await _cloudBackupService.loadSavedSession();
+      if (current?.email.trim().toLowerCase() !=
+          session.email.trim().toLowerCase()) {
+        throw const AttendanceBackupAccessException();
+      }
       await _dao.importAttendanceJson(jsonText, overwrite: true);
       await _load();
       if (!mounted) return;
@@ -372,11 +377,20 @@ class _AttendanceRuleScreenState extends State<AttendanceRuleScreen> {
   }
 
   Future<void> _loadCloudBackupRecords() async {
+    setState(() {
+      _cloudBackups = const [];
+      _cloudRecordsLoaded = false;
+    });
     await _runCloudAttendanceAction(() async {
       final session = await _cloudBackupService.loadSavedSession();
       if (session == null) throw const _AttendanceCloudLoginRequiredException();
       final rows = await _cloudBackupService.listAttendanceBackups(
           session: session, accountKey: widget.accountKey);
+      final current = await _cloudBackupService.loadSavedSession();
+      if (current?.email.trim().toLowerCase() !=
+          session.email.trim().toLowerCase()) {
+        throw const AttendanceBackupAccessException();
+      }
       if (!mounted) return;
       setState(() {
         _cloudBackups = rows;
@@ -400,7 +414,21 @@ class _AttendanceRuleScreenState extends State<AttendanceRuleScreen> {
     setState(() => _cloudBusy = true);
     try {
       await action();
+    } on AttendanceBackupAccessException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _cloudBackups = const [];
+        _cloudRecordsLoaded = false;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     } on _AttendanceCloudLoginRequiredException {
+      if (mounted) {
+        setState(() {
+          _cloudBackups = const [];
+          _cloudRecordsLoaded = false;
+        });
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('请先在数据备份里登录云账号')),

@@ -20,6 +20,13 @@ class _AttendanceBackupReadException implements Exception {
   String toString() => message;
 }
 
+void _requireOwnAttendance(CloudBackupSession session, String accountKey) {
+  final owner = session.email.trim().toLowerCase();
+  if (owner.isEmpty || owner != accountKey.trim().toLowerCase()) {
+    throw const AttendanceBackupAccessException();
+  }
+}
+
 enum CloudBackupRole {
   admin,
   viewer;
@@ -369,6 +376,8 @@ class SupabaseCloudBackupApi implements CloudBackupApi {
     required CloudBackupSession session,
     required String accountKey,
   }) async {
+    _requireOwnAttendance(session, accountKey);
+    accountKey = session.email.trim().toLowerCase();
     final expectedPath = CloudBackupService.attendanceObjectPath(accountKey);
     // Object URLs are decoded by Storage's router, but the JSON list prefix
     // is literal. Keep transport paths encoded and query the stored name.
@@ -847,6 +856,8 @@ class CloudBackupService {
     required CloudBackupSession session,
     required String accountKey,
   }) async {
+    _requireOwnAttendance(session, accountKey);
+    accountKey = session.email.trim().toLowerCase();
     final rows = await _withFreshSession(
         session,
         (freshSession) => api.listAttendanceBackups(
@@ -868,6 +879,8 @@ class CloudBackupService {
     required String accountKey,
     required String jsonText,
   }) async {
+    _requireOwnAttendance(session, accountKey);
+    accountKey = session.email.trim().toLowerCase();
     final data = jsonDecode(jsonText);
     if (data is! Map<String, dynamic> ||
         data['type'] != 'attendance-backup' ||
@@ -965,6 +978,8 @@ class CloudBackupService {
     required CloudBackupSession session,
     required String accountKey,
   }) async {
+    _requireOwnAttendance(session, accountKey);
+    accountKey = session.email.trim().toLowerCase();
     final vault = VaultSession.active;
     final generation = vault?.generation;
     _checkVault(vault, generation);
@@ -1156,6 +1171,12 @@ class CloudBackupService {
     final effective = normalized.isEmpty ? 'local' : normalized;
     return Uri.encodeComponent(effective);
   }
+}
+
+class AttendanceBackupAccessException extends CloudBackupPermissionException {
+  const AttendanceBackupAccessException();
+  @override
+  String toString() => '仅允许访问当前登录账号的打卡云备份，请先切换到对应云账号';
 }
 
 class CloudBackupPermissionException implements Exception {

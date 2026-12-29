@@ -20,67 +20,138 @@ class CloudBackupGroups extends StatefulWidget {
 
 class _CloudBackupGroupsState extends State<CloudBackupGroups> {
   String? _selected;
+  String _shortName(CloudBackupRemoteBackup b) {
+    final prefix = '${b.accountLabel} ';
+    final text = b.displayName.startsWith(prefix)
+        ? b.displayName.substring(prefix.length)
+        : b.displayName;
+    return text.replaceFirst(' ', ' · ');
+  }
+
+  Widget _row(BuildContext context, CloudBackupRemoteBackup b) {
+    final colors = Theme.of(context).colorScheme;
+    final time = '${b.createdAt.toLocal().hour.toString().padLeft(2, '0')}:${b.createdAt.toLocal().minute.toString().padLeft(2, '0')}';
+    final size = '${((b.sizeBytes ?? 0) / 1024).toStringAsFixed(0)} KB';
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return Container(
+      key: ValueKey('backup-row:${b.objectPath}'),
+      height: 49,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+          border: Border(
+              bottom: BorderSide(
+                  color: colors.outlineVariant.withValues(alpha: 0.55)))),
+      child: LayoutBuilder(
+          builder: (context, c) => Tooltip(
+              message: '${b.displayName} · $time · $size',
+              child: Row(children: [
+                Expanded(
+                    child: Text(_shortName(b),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            fontFeatures: [FontFeature.tabularFigures()]))),
+                if (c.maxWidth >= 240 * scale) ...[
+                  const SizedBox(width: 8),
+                  Text(time,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()]))
+                ],
+                if (c.maxWidth >= 310 * scale) ...[
+                  const SizedBox(width: 10),
+                  Text(size,
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: colors.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()]))
+                ],
+                const SizedBox(width: 8),
+                TextButton(
+                    key: ValueKey('restore:${b.objectPath}'),
+                    onPressed: widget.busy || widget.onRestore == null
+                        ? null
+                        : () => widget.onRestore!(b),
+                    style: TextButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.standard,
+                        textStyle: Theme.of(context)
+                            .textTheme
+                            .labelLarge
+                            ?.copyWith(
+                                fontSize: 13, fontWeight: FontWeight.w600),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6))),
+                    child: const Text('恢复')),
+              ]))),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final groups = widget.backups.map((b) => b.accountLabel).toSet().toList();
-    if (groups.isEmpty) return const Center(child: Text('暂无云端备份'));
+    if (groups.isEmpty) {
+      return const Padding(padding: EdgeInsets.all(12), child: Text('暂无云端备份'));
+    }
     final selected = groups.contains(_selected) ? _selected : groups.first;
     final records =
         widget.backups.where((b) => b.accountLabel == selected).toList();
-    Widget row(CloudBackupRemoteBackup b) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: LayoutBuilder(builder: (context, constraints) {
-            final title =
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(b.displayName),
-              Text(
-                  '${b.createdAt.toLocal().hour.toString().padLeft(2, '0')}:${b.createdAt.toLocal().minute.toString().padLeft(2, '0')} · ${((b.sizeBytes ?? 0) / 1024).toStringAsFixed(0)} KB',
-                  style: Theme.of(context).textTheme.bodySmall),
-            ]);
-            final restore = OutlinedButton(
-                onPressed: widget.busy || widget.onRestore == null
-                    ? null
-                    : () => widget.onRestore!(b),
-                child: const Text('恢复'));
-            return constraints.maxWidth < 420
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                        title,
-                        Align(alignment: Alignment.centerRight, child: restore)
-                      ])
-                : Row(children: [
-                    Expanded(child: title),
-                    const SizedBox(width: 12),
-                    restore
-                  ]);
-          }),
-        );
+    final colors = Theme.of(context).colorScheme;
     return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-              padding: const EdgeInsets.all(12),
-              child: Wrap(spacing: 8, runSpacing: 4, children: [
-                for (final group in groups)
-                  ChoiceChip(
-                      label: Text(group),
-                      selected: group == selected,
-                      onSelected: widget.busy
-                          ? null
-                          : (_) => setState(() {
-                                _selected = group;
-                                widget.onSelectGroup?.call(group);
-                              })),
-              ])),
+          SizedBox(
+              height: 44,
+              child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  itemCount: groups.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 6),
+                  itemBuilder: (_, i) {
+                    final group = groups[i];
+                    final active = group == selected;
+                    return TextButton(
+                        onPressed: widget.busy
+                            ? null
+                            : () => setState(() {
+                                  _selected = group;
+                                  widget.onSelectGroup?.call(group);
+                                }),
+                        style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            textStyle: Theme.of(context)
+                                .textTheme
+                                .labelLarge
+                                ?.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: active
+                                        ? FontWeight.w600
+                                        : FontWeight.w400),
+                            foregroundColor: active
+                                ? colors.primary
+                                : colors.onSurfaceVariant,
+                            backgroundColor: active
+                                ? colors.primary.withValues(alpha: 0.08)
+                                : Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(6))),
+                        child: Text(group));
+                  })),
           if (widget.scroll)
             Expanded(
                 child: ListView.builder(
                     itemCount: records.length,
-                    itemBuilder: (_, i) => row(records[i])))
+                    itemBuilder: (_, i) => _row(context, records[i])))
           else
-            ...records.map(row),
+            ...records.map((b) => _row(context, b)),
         ]);
   }
 }

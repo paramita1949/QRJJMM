@@ -165,6 +165,8 @@ void main() {
     test('real HTTP upload then list preserves storage path for $email',
         () async {
       await HttpOverrides.runWithHttpOverrides(() async {
+        final ownSession = CloudBackupSession(
+            email: email, role: session.role, accessToken: session.accessToken);
         final objects = <String, List<int>>{};
         String? queriedPrefix;
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -216,10 +218,10 @@ void main() {
           final payload = utf8.encode('existing-attendance-fixture');
           await file.writeAsBytes(payload);
           await api.uploadPackage(
-              session: session, packageFile: file, objectPath: logicalPath);
+              session: ownSession, packageFile: file, objectPath: logicalPath);
           expect(objects.keys.single, Uri.decodeComponent(logicalPath));
           final rows = await api.listAttendanceBackups(
-              session: session, accountKey: email);
+              session: ownSession, accountKey: email);
           // ignore: avoid_print
           print(
               'HTTP_STORAGE_PATH=${objects.keys.single}|LIST_PREFIX=$queriedPrefix|ROWS=${rows.length}');
@@ -229,7 +231,7 @@ void main() {
           expect(rows.single.sizeBytes, payload.length);
           expect(
               await api.downloadPackage(
-                  session: session, objectPath: rows.single.objectPath),
+                  session: ownSession, objectPath: rows.single.objectPath),
               payload);
         } finally {
           client.close(force: true);
@@ -296,6 +298,51 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
   }
+
+  testWidgets(
+      'different logged-in account cannot display attendance backup records',
+      (tester) async {
+    final api = _Cloud()
+      ..rows = [
+        CloudBackupRemoteBackup(
+            objectPath: CloudBackupService.attendanceObjectPath(account),
+            fileName: 'must-not-be-displayed',
+            createdAt: DateTime(2026))
+      ];
+    final service = _SavedCloud(
+        api: api,
+        session: const CloudBackupSession(
+            email: 'another@example.test',
+            role: CloudBackupRole.admin,
+            accessToken: 'fixture'));
+    await tester.pumpWidget(MaterialApp(
+        home: AttendanceRuleScreen(
+            database: database,
+            accountKey: account,
+            cloudBackupService: service)));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+    });
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('数据备份'), 180,
+        scrollable: find
+            .descendant(
+                of: find.byType(ListView), matching: find.byType(Scrollable))
+            .first);
+    await tester.ensureVisible(find.text('云端备份记录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('云端备份记录'));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    });
+    await tester.pumpAndSettle();
+    expect(api.requestedAccount, isNull);
+    expect(find.text('must-not-be-displayed'), findsNothing);
+    expect(find.textContaining('仅允许访问当前登录账号'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride = null;
+  });
 
   testWidgets(
       'fetching cloud records is read-only and restore can be cancelled',

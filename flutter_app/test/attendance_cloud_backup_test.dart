@@ -71,7 +71,7 @@ void main() {
   late AttendanceDao dao;
   const account = 'attendance-fixture';
   const cloudLogin = CloudBackupSession(
-    email: 'admin@example.test',
+    email: account,
     role: CloudBackupRole.admin,
     accessToken: 'fixture',
   );
@@ -164,7 +164,7 @@ void main() {
     await expectLater(
         cloud.uploadAttendanceBackup(
             session: cloudLogin, accountKey: 'other-fixture', jsonText: backup),
-        throwsStateError);
+        throwsA(isA<CloudBackupPermissionException>()));
     expect(api.bytes, originalRemote);
     expect(api.uploads, 0);
   });
