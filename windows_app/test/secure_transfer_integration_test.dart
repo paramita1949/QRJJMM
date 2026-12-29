@@ -51,6 +51,17 @@ class _CloudApi implements CloudBackupApi {
 // Widget binding override. Only this localhost fixture receives this client.
 class _NativeFixtureHttp extends HttpOverrides {}
 
+class _DesktopBackupFixture extends BackupService {
+  _DesktopBackupFixture(String path, Directory root, this.crypto)
+      : super(
+            databaseFileName: path,
+            documentsDirectoryProvider: () async => root);
+  final NativeCrypto crypto;
+  @override
+  Future<NativeCrypto> Function() get backupCryptoProvider =>
+      () async => crypto;
+}
+
 class _PromptBackupFixture extends BackupService {
   _PromptBackupFixture() : super(databaseFileName: 'jiemei.sqlite');
   int imports = 0;
@@ -200,6 +211,55 @@ void main() {
       db.close();
     }
   }
+
+  test('desktop without vault restores mobile cloud backup', () async {
+    final source = await fixture('mobile_sender', 580);
+    final package = await service(source).createLocalBackup();
+    final api = _CloudApi()
+      ..payload = await File(package.filePath).readAsBytes();
+    VaultSession.active = null;
+    final root = await Directory('${directory.path}/desktop').create();
+    final target = File('${root.path}/jiemei.sqlite');
+    final original = AppDatabase.forTesting(NativeDatabase(target));
+    await original.into(original.products).insert(ProductsCompanion.insert(
+        code: 'old', name: '原有数据', boxesPerBoard: 40, piecesPerBox: 12));
+    await original.close();
+    final receiver = _DesktopBackupFixture(target.path, root, crypto);
+    final cloud = CloudBackupService(
+        api: api, documentsDirectoryProvider: () async => root);
+    const login = CloudBackupSession(
+        email: 'test@example.test',
+        role: CloudBackupRole.admin,
+        accessToken: 'fixture');
+    final downloaded = await cloud.downloadPackage(session: login);
+    final result = await receiver.importSharedBackupPackage(downloaded.path);
+    final check = AppDatabase.forTesting(NativeDatabase(target));
+    expect((await check.select(check.batches).get()).single.initialBoxes, 580);
+    expect((await check.select(check.products).get()).single.code,
+        'mobile_sender');
+    await check.close();
+    final old =
+        AppDatabase.forTesting(NativeDatabase(File(result.backupFilePath)));
+    expect((await old.select(old.products).get()).single.code, 'old');
+    await old.close();
+    expect(VaultSession.active, isNull);
+    expect(
+        jsonDecode(
+            await File('${root.path}/ai_ocr_config.json').readAsString()),
+        {'provider': 'gemini', 'geminiApiKey': 'api-secret'});
+    expect(await File('${root.path}/attachments/photo.png').readAsBytes(),
+        [1, 2, 3, 4]);
+    await cloud.releaseRestoreDownload(downloaded);
+    expect(await downloaded.exists(), false);
+    final damaged = Uint8List.fromList(api.payload);
+    damaged[damaged.length - 1] ^= 1;
+    final bad = File('${directory.path}/damaged.jiemei');
+    await bad.writeAsBytes(damaged);
+    final before = await target.readAsBytes();
+    await expectLater(receiver.importSharedBackupPackage(bad.path),
+        throwsA(isA<BackupAuthenticationException>()));
+    expect(await target.readAsBytes(), before);
+  });
 
   void checkDestination(VaultSession vault) {
     final db = vault.openDatabase(vault.databasePath, readOnly: true);

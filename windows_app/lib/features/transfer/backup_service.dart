@@ -53,6 +53,7 @@ class BackupService {
     this.randomIntProvider,
     this.appVersion = defaultAppVersion,
     this.sqliteSchemaVersion = currentSqliteSchemaVersion,
+    this.backupCryptoProvider,
   });
 
   final String databaseFileName;
@@ -68,6 +69,7 @@ class BackupService {
   final RandomIntProvider? randomIntProvider;
   final String appVersion;
   final int sqliteSchemaVersion;
+  final Future<NativeCrypto> Function()? backupCryptoProvider;
   static const int maxSnapshotCount = 90;
   static const String aiConfigFileName = 'ai_ocr_config.json';
   static const String defaultAppVersion = windowsVersion;
@@ -417,12 +419,27 @@ class BackupService {
 
   Future<T> _readPortable<T>(
       File incoming,
-      VaultSession session,
-      int generation,
+      VaultSession? session,
+      int? generation,
       Future<T> Function(File database, PortableBackup portable)
           consume) async {
     final encoded = await _boundedBytes(incoming);
     _guardSession(session, generation);
+    if (session == null) {
+      final target = await _databaseFile();
+      if (!await target.exists()) {
+        throw BackupSourceMissingException(target.path);
+      }
+      final handle = await target.open();
+      try {
+        if (!PortableBackup.isPlainSqlite(await handle.read(16))) {
+          throw StateError('本机加密资料库尚未解锁，未更改资料');
+        }
+      } finally {
+        await handle.close();
+      }
+      _guardSession(session, generation);
+    }
     Future<T> consumePayload(Uint8List payload, SecureKey snapshotKey) async {
       _guardSession(session, generation);
       final archive = PortableBackup.isArchive(payload);
@@ -459,8 +476,21 @@ class BackupService {
               db.select('PRAGMA integrity_check').first.values.first != 'ok') {
             throw InvalidImportDatabaseException(incoming.path);
           }
-          session.withKey(
-              (key) => CipherDatabase.exportSnapshot(db, local.path, key));
+          if (session != null) {
+            session.withKey(
+                (key) => CipherDatabase.exportSnapshot(db, local.path, key));
+          } else {
+            // Desktop deliberately has no local vault. Authenticate the shared
+            // backup first, then export into its existing SQLite storage format.
+            db.execute(
+                "ATTACH DATABASE ? AS desktop_restore KEY ''", [local.path]);
+            try {
+              db.select("SELECT sqlcipher_export('desktop_restore')");
+              db.execute('PRAGMA desktop_restore.user_version = $schema');
+            } finally {
+              db.execute('DETACH DATABASE desktop_restore');
+            }
+          }
         } finally {
           db.close();
         }
@@ -474,7 +504,10 @@ class BackupService {
     if (!PortableBackup.isBuiltInEnvelope(encoded)) {
       throw InvalidImportDatabaseException(incoming.path);
     }
-    return AppBackupCodec(session.crypto).readPayload(encoded, consumePayload);
+    final crypto = session?.crypto ??
+        await (backupCryptoProvider?.call() ?? NativeCrypto.open());
+    _guardSession(session, generation);
+    return AppBackupCodec(crypto).readPayload(encoded, consumePayload);
   }
 
   Future<File> _importOutput(String? path, String? name) async {
@@ -569,14 +602,15 @@ class BackupService {
     _guardSession(session, generation);
     try {
       _overwriteBusinessTables(target: target, incoming: incoming);
-      if (session != null && config != null) {
+      if (config != null) {
         final file = await _aiConfigFile();
         _guardSession(session, generation);
-        await session.writeText(file, PortableBackup.sanitizeConfig(config));
+        await SecurityFiles.writeText(
+            file, PortableBackup.sanitizeConfig(config));
       }
-      if (session != null && portable != null) {
-        final attachmentDirectory =
-            Directory(p.join(session.root.path, 'attachments'));
+      if (portable != null) {
+        final root = session?.root ?? await _documentsDirectory();
+        final attachmentDirectory = Directory(p.join(root.path, 'attachments'));
         if (await FileSystemEntity.type(attachmentDirectory.path,
                 followLinks: false) ==
             FileSystemEntityType.link) {
@@ -584,8 +618,8 @@ class BackupService {
         }
         for (final e in portable.attachments.entries) {
           _guardSession(session, generation);
-          await session.writeBytes(
-              File(p.join(session.root.path, e.key)), e.value);
+          await SecurityFiles.writeBytes(
+              File(p.join(root.path, e.key)), e.value);
         }
       }
       _guardSession(session, generation);
@@ -1052,11 +1086,10 @@ class BackupService {
     final session = _activeSession(expectedGeneration: expectedGeneration);
     final generation = session?.generation;
     if (await _isBuiltInPackage(incomingPath)) {
-      if (session == null) throw StateError('加密备份需要已解锁的安全会话');
       return _readPortable(
           File(incomingPath),
           session,
-          generation!,
+          generation,
           (local, portable) => _importPrepared(
               local, incomingPath, session, generation,
               config: portable.config, portable: portable));
@@ -1170,11 +1203,10 @@ class BackupService {
     final incoming = await _resolveIncomingFile(incomingPath);
     if (incoming == null) throw ImportSourceMissingException(incomingPath);
     if (await _isBuiltInPackage(incoming.path)) {
-      if (session == null) throw StateError('加密备份需要已解锁的安全会话');
       return _readPortable(
           incoming,
           session,
-          generation!,
+          generation,
           (local, portable) => _importPrepared(
               local, incomingPath, session, generation,
               config: portable.config, portable: portable));

@@ -721,7 +721,6 @@ class CloudBackupService {
     );
     _checkVault(vault, generation);
     if (bytes.length > 144 * 1024 * 1024 ||
-        (PortableBackup.isBuiltInEnvelope(bytes) && vault == null) ||
         VaultSession.isEncryptedFile(bytes)) {
       throw StateError('备份包无效或过大');
     }
