@@ -1260,6 +1260,7 @@ class _DesktopOrderWorkbenchState extends State<DesktopOrderWorkbench> {
                               ]),
                               const SizedBox(height: 4),
                               DesktopOrderBatchTrack(
+                                  orderId: row.id,
                                   key: const ValueKey(
                                       'desktop-card-picking-progress'),
                                   batches: row.batches),

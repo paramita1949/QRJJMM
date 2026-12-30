@@ -129,12 +129,21 @@ class DesktopPickingRow {
 class DesktopOrderBatchProgress {
   const DesktopOrderBatchProgress(
       this.id, this.batch, this.requiresTs, this.pickedLines, this.lines,
-      {required this.productCode});
+      {required this.productCode, this.boxes = 0, this.boxesPerBoard});
   final int id, pickedLines, lines;
+  final int boxes;
+  final int? boxesPerBoard;
   final String batch, productCode;
   final bool requiresTs;
 
-  double get fraction => pickedLines / lines;
+  String get boardLabel {
+    final size = boxesPerBoard;
+    if (size == null || size <= 0) return '板数未设置';
+    final rest = boxes % size;
+    return '${boxes ~/ size}板${rest == 0 ? '' : '+$rest箱'}';
+  }
+
+  double get fraction => lines == 0 ? 0 : pickedLines / lines;
 }
 
 class DesktopOrderRow {
@@ -568,11 +577,13 @@ class DesktopData {
             '''
       SELECT o.id, o.waybill_no, o.merchant_name, o.order_date, o.created_at, o.status,
         o.is_urgent, o.scanner_gun, COUNT(i.id) AS lines, COALESCE(SUM(i.boxes), 0) AS boxes,
-        (SELECT json_group_array(json_array(batch_id, actual_batch, ts_required, picked, lines, product_code))
+        (SELECT json_group_array(json_array(batch_id, actual_batch, ts_required, picked, lines, product_code, batch_boxes, board_size))
          FROM (
            SELECT item.batch_id, batch.actual_batch, batch.ts_required, product.code AS product_code,
              COUNT(CASE WHEN item.is_picked = 1 THEN 1 END) AS picked,
-             COUNT(*) AS lines
+             COUNT(*) AS lines, SUM(item.boxes) AS batch_boxes,
+             CASE WHEN MIN(item.boxes_per_board) = MAX(item.boxes_per_board)
+               AND MIN(item.boxes_per_board) > 0 THEN MIN(item.boxes_per_board) END AS board_size
            FROM order_items item JOIN batches batch ON batch.id = item.batch_id
            JOIN products product ON product.id = item.product_id
            WHERE item.order_id = o.id
@@ -614,7 +625,9 @@ class DesktopData {
                               v[2] == 1,
                               v[3] as int,
                               v[4] as int,
-                              productCode: v[5] as String))
+                              productCode: v[5] as String,
+                              boxes: v[6] as int,
+                              boxesPerBoard: v[7] as int?))
                           .toList(growable: false),
                 ))
             .toList(growable: false));

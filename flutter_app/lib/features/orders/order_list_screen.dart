@@ -2733,71 +2733,147 @@ _StatusMeta _restockLineStatusMeta(OrderRestockWaybillLine line) {
   return _statusMeta(OrderStatus.pending);
 }
 
-class OrderPickProgress extends StatelessWidget {
+class OrderPickProgress extends StatefulWidget {
   const OrderPickProgress({super.key, required this.order});
-
   final OrderSummary order;
+  @override
+  State<OrderPickProgress> createState() => _OrderPickProgressState();
+}
+
+class _OrderPickProgressState extends State<OrderPickProgress> {
+  int? _hovered;
+  @override
+  void didUpdateWidget(OrderPickProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.order.id != widget.order.id ||
+        !widget.order.batchPickingProgress.any((b) => b.batchId == _hovered)) {
+      _hovered = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final batches = order.batchPickingProgress;
-    const labelStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.w700);
-    String label(OrderBatchPickingProgress batch) =>
-        batch.productCode + (batch.requiresTs ? ' · TS' : '');
-    Widget bar(double value, String semantics) => LinearProgressIndicator(
-        minHeight: 6,
-        value: value,
-        borderRadius: BorderRadius.circular(3),
-        backgroundColor: const Color(0xFFE5E7EB),
-        color: value >= 1 ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
-        semanticsLabel: semantics);
-    return LayoutBuilder(
-        key: ValueKey('mobile-order-progress-${order.id}'),
-        builder: (context, bounds) {
-          if (batches.isEmpty) return bar(0, '暂无商品，暂无拣货进度');
-          var minWidth = 0.0;
-          for (final batch in batches) {
-            final painter = TextPainter(
-                text: TextSpan(text: label(batch), style: labelStyle),
-                textDirection: Directionality.of(context),
-                textScaler: MediaQuery.textScalerOf(context))
-              ..layout();
-            minWidth = math.max(minWidth, painter.width + 2);
-            painter.dispose();
-          }
-          final perRow =
-              math.max(1, ((bounds.maxWidth + 4) / (minWidth + 4)).floor());
-          return Column(mainAxisSize: MainAxisSize.min, children: [
-            for (var start = 0; start < batches.length; start += perRow) ...[
-              if (start > 0) const SizedBox(height: 6),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                for (var i = start;
-                    i < math.min(start + perRow, batches.length);
-                    i++) ...[
-                  if (i > start) const SizedBox(width: 4),
-                  Expanded(
-                      child: Tooltip(
-                          key: ValueKey(
-                              'mobile-order-batch-${batches[i].batchId}'),
-                          message:
-                              '${label(batches[i])} · 批号 ${batches[i].actualBatch} · 已拣 ${batches[i].pickedItems} 项，共 ${batches[i].totalItems} 项',
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text(label(batches[i]),
-                                textAlign: TextAlign.center,
-                                style: labelStyle.copyWith(
-                                    color: batches[i].requiresTs
-                                        ? const Color(0xFF2563EB)
-                                        : AppTheme.textSecondary)),
-                            const SizedBox(height: 3),
-                            bar(batches[i].fraction,
-                                '产品码 ${batches[i].productCode}，批号 ${batches[i].actualBatch}${batches[i].requiresTs ? '，TS' : ''} 拣货进度'),
-                          ]))),
-                ],
+    final batches = widget.order.batchPickingProgress;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final label = theme.textTheme.labelSmall!
+        .copyWith(fontSize: 12, fontWeight: FontWeight.w700);
+    final quantity = label.copyWith(fontWeight: FontWeight.w500);
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context))
+        ..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    Widget node(OrderBatchPickingProgress batch) {
+      final hovered = _hovered == batch.batchId;
+      return TooltipVisibility(
+          visible: hovered,
+          child: Tooltip(
+            key: ValueKey('mobile-order-batch-${batch.batchId}'),
+            message: '产品编码 ${batch.productCode} · 批号 ${batch.actualBatch}',
+            child: Semantics(
+              selected: hovered,
+              label: '产品编码 ${batch.productCode}，批号 ${batch.actualBatch}',
+              child: MouseRegion(
+                onEnter: (_) => setState(() => _hovered = batch.batchId),
+                onExit: (_) {
+                  if (_hovered == batch.batchId) {
+                    setState(() => _hovered = null);
+                  }
+                },
+                child: Container(
+                  key:
+                      ValueKey('mobile-order-batch-highlight-${batch.batchId}'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  decoration: BoxDecoration(
+                      color: hovered
+                          ? colors.primaryContainer
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                          color:
+                              hovered ? colors.primary : Colors.transparent)),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(batch.productCode,
+                        textAlign: TextAlign.center,
+                        style: label.copyWith(
+                            color: hovered
+                                ? colors.onPrimaryContainer
+                                : colors.onSurface)),
+                    Text('${batch.boxes}箱',
+                        textAlign: TextAlign.center,
+                        style: quantity.copyWith(
+                            color: hovered
+                                ? colors.onPrimaryContainer
+                                : colors.onSurfaceVariant)),
+                    Text(batch.boardLabel,
+                        textAlign: TextAlign.center,
+                        style: quantity.copyWith(
+                            color: hovered
+                                ? colors.onPrimaryContainer
+                                : colors.onSurfaceVariant)),
+                    const SizedBox(height: 3),
+                    LinearProgressIndicator(
+                        value: batch.fraction,
+                        minHeight: 6,
+                        borderRadius: BorderRadius.circular(2),
+                        color: theme.brightness == Brightness.dark
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFF15803D),
+                        backgroundColor: colors.outlineVariant,
+                        semanticsLabel:
+                            '产品码 ${batch.productCode}，批号 ${batch.actualBatch} 拣货进度'),
+                  ]),
+                ),
+              ),
+            ),
+          ));
+    }
+
+    final track = LayoutBuilder(builder: (context, bounds) {
+      if (batches.isEmpty) {
+        return const LinearProgressIndicator(
+            value: 0, minHeight: 6, semanticsLabel: '暂无商品，暂无拣货进度');
+      }
+      var minimum = 0.0;
+      for (final batch in batches) {
+        minimum = math.max(
+            minimum,
+            math.max(
+                    measure(batch.productCode, label),
+                    math.max(measure('${batch.boxes}箱', quantity),
+                        measure(batch.boardLabel, quantity))) +
+                10);
+      }
+      final perRow = math.min(
+          3, math.max(1, ((bounds.maxWidth + 4) / (minimum + 4)).floor()));
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var start = 0; start < batches.length; start += perRow) ...[
+          if (start > 0) const SizedBox(height: 4),
+          Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 4,
+              children: [
+                for (final batch in batches.skip(start).take(perRow))
+                  Expanded(child: node(batch)),
+                for (var column = math.min(perRow, batches.length - start);
+                    column < math.min(perRow, batches.length);
+                    column++)
+                  const Spacer(),
               ]),
-            ],
-          ]);
-        });
+        ],
+      ]);
+    });
+    return KeyedSubtree(
+        key: ValueKey('mobile-order-progress-${widget.order.id}'),
+        child: track);
   }
 }
 

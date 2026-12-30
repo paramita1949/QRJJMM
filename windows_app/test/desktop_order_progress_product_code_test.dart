@@ -40,7 +40,9 @@ void main() {
 
             final label = desktopCaptureTheme.textTheme.labelSmall!
                 .copyWith(fontWeight: FontWeight.w700);
-            final minimum = measure('72067 · TS', label) + 2;
+            final minimum =
+                measure('板数未设置', label.copyWith(fontWeight: FontWeight.w500)) +
+                    10;
             final counter = measure(
                 '$count',
                 desktopCaptureTheme.textTheme.labelMedium!
@@ -58,7 +60,9 @@ void main() {
                       alignment: Alignment.topLeft,
                       child: SizedBox(
                           width: layoutWidth,
-                          child: DesktopOrderBatchTrack(batches: batches)))))));
+                          child: SingleChildScrollView(
+                              child: DesktopOrderBatchTrack(
+                                  batches: batches))))))));
           await t.pumpAndSettle();
           final rectangles = <Rect>[];
           for (final batch in batches) {
@@ -208,7 +212,7 @@ void main() {
                         child:
                             DesktopOrderBatchTrack(batches: row.batches)))))));
         await t.pumpAndSettle();
-        final labels = ['72067 · TS', '20148', '72068 · TS', '72067'];
+        final labels = ['72067', '20148', '72068', '72067'];
         for (var i = 0; i < ids.length; i++) {
           final segment =
               find.byKey(ValueKey('desktop-card-batch-segment-${ids[i]}'));

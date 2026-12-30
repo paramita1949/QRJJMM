@@ -128,8 +128,7 @@ void main() {
         expect(
             find.descendant(
                 of: segment,
-                matching: find
-                    .text(['72067 · TS', '20148', '72068 · TS', '72067'][i])),
+                matching: find.text(['72067', '20148', '72068', '72067'][i])),
             findsOneWidget);
         final bar = find.descendant(
             of: segment, matching: find.byType(LinearProgressIndicator));

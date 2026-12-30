@@ -76,9 +76,7 @@ void main() {
             final segment =
                 find.byKey(ValueKey('mobile-order-batch-${batch.batchId}'));
             final text = find.descendant(
-                of: segment,
-                matching: find.text(
-                    batch.productCode + (batch.requiresTs ? ' · TS' : '')));
+                of: segment, matching: find.text(batch.productCode));
             expect(text, findsOneWidget);
             final bar = find.descendant(
                 of: segment, matching: find.byType(LinearProgressIndicator));

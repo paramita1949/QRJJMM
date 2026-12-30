@@ -1580,6 +1580,12 @@ class OrderDao {
             actualBatch: batchesById[entry.key]!.actualBatch,
             requiresTs: batchesById[entry.key]!.tsRequired,
             totalItems: entry.value.length,
+            boxes: entry.value.fold<int>(0, (sum, item) => sum + item.boxes),
+            boxesPerBoard:
+                entry.value.map((item) => item.boxesPerBoard).toSet().length ==
+                        1
+                    ? entry.value.first.boxesPerBoard
+                    : null,
             pickedItems: complete
                 ? entry.value.length
                 : entry.value.where((item) => item.isPicked).length,
@@ -1703,10 +1709,21 @@ class OrderBatchPickingProgress {
     required this.requiresTs,
     required this.pickedItems,
     required this.totalItems,
+    this.boxes = 0,
+    this.boxesPerBoard,
   });
   final int batchId, pickedItems, totalItems;
+  final int boxes;
+  final int? boxesPerBoard;
   final String productCode, actualBatch;
   final bool requiresTs;
+  String get boardLabel {
+    final size = boxesPerBoard;
+    if (size == null || size <= 0) return '板数未设置';
+    final rest = boxes % size;
+    return '${boxes ~/ size}板${rest == 0 ? '' : '+$rest箱'}';
+  }
+
   double get fraction => totalItems == 0 ? 0 : pickedItems / totalItems;
 }
 

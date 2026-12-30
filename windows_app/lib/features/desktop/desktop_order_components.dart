@@ -118,86 +118,155 @@ class DesktopPickingProgress extends StatelessWidget {
 }
 
 /// Order card: one track segment for each distinct batch, in item order.
-class DesktopOrderBatchTrack extends StatelessWidget {
-  const DesktopOrderBatchTrack({super.key, required this.batches});
+class DesktopOrderBatchTrack extends StatefulWidget {
+  const DesktopOrderBatchTrack(
+      {super.key, required this.batches, this.orderId});
   final List<DesktopOrderBatchProgress> batches;
+  final int? orderId;
+  @override
+  State<DesktopOrderBatchTrack> createState() => _DesktopOrderBatchTrackState();
+}
+
+class _DesktopOrderBatchTrackState extends State<DesktopOrderBatchTrack> {
+  int? _hovered;
+  @override
+  void didUpdateWidget(DesktopOrderBatchTrack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.orderId != widget.orderId ||
+        !widget.batches.any((b) => b.id == _hovered)) {
+      _hovered = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final batches = widget.batches;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final label =
-        theme.textTheme.labelSmall!.copyWith(fontWeight: FontWeight.w700);
-    String batchLabel(DesktopOrderBatchProgress batch) =>
-        '${batch.productCode}${batch.requiresTs ? ' · TS' : ''}';
-    Widget node(DesktopOrderBatchProgress batch) => Tooltip(
-        key: ValueKey('desktop-card-batch-segment-${batch.id}'),
-        message: '${batch.productCode} · ${batch.batch}${batch.requiresTs ? ' · TS' : ''} · '
-            '${batch.pickedLines}/${batch.lines} 项已拣',
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(batchLabel(batch),
-              style: label.copyWith(
-                  color: batch.requiresTs ? colors.primary : null)),
-          LinearProgressIndicator(
-              value: batch.fraction,
-              color: theme.brightness == Brightness.dark
-                  ? const Color(0xFF4ADE80)
-                  : const Color(0xFF15803D),
-              backgroundColor: colors.outlineVariant,
-              semanticsLabel:
-                  '产品码 ${batch.productCode}，批号 ${batch.batch}${batch.requiresTs ? '，TS' : ''} 拣货进度',
-              minHeight: 5,
-              borderRadius: BorderRadius.circular(2)),
-        ]));
+    final label = theme.textTheme.labelSmall!
+        .copyWith(fontSize: 11, fontWeight: FontWeight.w700);
+    final quantity = label.copyWith(fontWeight: FontWeight.w500);
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context))
+        ..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    Widget node(DesktopOrderBatchProgress batch) {
+      final hovered = _hovered == batch.id;
+      return TooltipVisibility(
+          visible: hovered,
+          child: Tooltip(
+            key: ValueKey('desktop-card-batch-segment-${batch.id}'),
+            message: '产品编码 ${batch.productCode} · 批号 ${batch.batch}',
+            child: Semantics(
+              selected: hovered,
+              label: '产品编码 ${batch.productCode}，批号 ${batch.batch}',
+              child: MouseRegion(
+                onEnter: (_) => setState(() => _hovered = batch.id),
+                onExit: (_) {
+                  if (_hovered == batch.id) setState(() => _hovered = null);
+                },
+                child: Container(
+                  key: ValueKey('desktop-card-batch-highlight-${batch.id}'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  decoration: BoxDecoration(
+                      color: hovered
+                          ? colors.primaryContainer
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                          color:
+                              hovered ? colors.primary : Colors.transparent)),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(batch.productCode,
+                        textAlign: TextAlign.center,
+                        style: label.copyWith(
+                            color: hovered
+                                ? colors.onPrimaryContainer
+                                : colors.onSurface)),
+                    Text('${batch.boxes}箱',
+                        textAlign: TextAlign.center,
+                        style: quantity.copyWith(
+                            color: hovered
+                                ? colors.onPrimaryContainer
+                                : colors.onSurfaceVariant)),
+                    Text(batch.boardLabel,
+                        textAlign: TextAlign.center,
+                        style: quantity.copyWith(
+                            color: hovered
+                                ? colors.onPrimaryContainer
+                                : colors.onSurfaceVariant)),
+                    const SizedBox(height: 3),
+                    LinearProgressIndicator(
+                        value: batch.fraction,
+                        minHeight: 5,
+                        borderRadius: BorderRadius.circular(2),
+                        color: theme.brightness == Brightness.dark
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFF15803D),
+                        backgroundColor: colors.outlineVariant,
+                        semanticsLabel:
+                            '产品码 ${batch.productCode}，批号 ${batch.batch} 拣货进度'),
+                  ]),
+                ),
+              ),
+            ),
+          ));
+    }
+
+    final track = LayoutBuilder(builder: (context, bounds) {
+      if (batches.isEmpty) {
+        return DecoratedBox(
+            decoration: BoxDecoration(
+                color: colors.outlineVariant,
+                borderRadius: BorderRadius.circular(2)),
+            child: const SizedBox(height: 5));
+      }
+      var minimum = 0.0;
+      for (final batch in batches) {
+        minimum = math.max(
+            minimum,
+            math.max(
+                    measure(batch.productCode, label),
+                    math.max(measure('${batch.boxes}箱', quantity),
+                        measure(batch.boardLabel, quantity))) +
+                10);
+      }
+      final perRow = math.min(
+          3, math.max(1, ((bounds.maxWidth + 4) / (minimum + 4)).floor()));
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var start = 0; start < batches.length; start += perRow) ...[
+          if (start > 0) const SizedBox(height: 4),
+          Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 4,
+              children: [
+                for (final batch in batches.skip(start).take(perRow))
+                  Expanded(child: node(batch)),
+                for (var column = math.min(perRow, batches.length - start);
+                    column < math.min(perRow, batches.length);
+                    column++)
+                  const Spacer(),
+              ]),
+        ],
+      ]);
+    });
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      Expanded(
-          child: Padding(
-        padding: const EdgeInsets.only(bottom: 5),
-        child: batches.isEmpty
-            ? DecoratedBox(
-                decoration: BoxDecoration(
-                    color: colors.outlineVariant,
-                    borderRadius: BorderRadius.circular(2)),
-                child: const SizedBox(height: 5))
-            : LayoutBuilder(builder: (context, bounds) {
-                var minWidth = 0.0;
-                for (final batch in batches) {
-                  final painter = TextPainter(
-                      text: TextSpan(text: batchLabel(batch), style: label),
-                      textDirection: Directionality.of(context),
-                      textScaler: MediaQuery.textScalerOf(context))
-                    ..layout();
-                  minWidth = math.max(minWidth, painter.width + 2);
-                  painter.dispose();
-                }
-                final perRow =
-                    math.max(1, ((bounds.maxWidth + 4) / (minWidth + 4)).floor());
-                final rows = <Widget>[];
-                for (var start = 0; start < batches.length; start += perRow) {
-                  final group = batches.skip(start).take(perRow).toList();
-                  if (rows.isNotEmpty) rows.add(const SizedBox(height: 4));
-                  rows.add(Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: 4,
-                      children: [
-                        for (final batch in group) Expanded(child: node(batch)),
-                        // Keep the first row's columns on an incomplete last row.
-                        for (var column = group.length;
-                            column < math.min(perRow, batches.length);
-                            column++)
-                          const Spacer(),
-                      ]));
-                }
-                return Column(mainAxisSize: MainAxisSize.min, children: rows);
-              }),
-      )),
+      Expanded(child: track),
       const SizedBox(width: 8),
       Tooltip(
           message: '${batches.length} 个批号',
-          child: Text('${batches.length}',
+          child: Text(batches.length.toString(),
               key: const ValueKey('desktop-card-batch-count'),
               style: theme.textTheme.labelMedium
-                  ?.copyWith(fontWeight: FontWeight.w700))),
+                  ?.copyWith(fontWeight: FontWeight.w700)))
     ]);
   }
 }
