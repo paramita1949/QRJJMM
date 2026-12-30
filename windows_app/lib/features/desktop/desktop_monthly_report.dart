@@ -1184,19 +1184,16 @@ class _DesktopMonthlyReportState extends State<DesktopMonthlyReport> {
                             child: identityColumns(
                                 Tooltip(
                                     message: row.name, child: Text(row.code)),
-                                Tooltip(
-                                    message: '${row.batch} / ${row.dateBatch}',
-                                    child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(row.batch,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis),
-                                          Text(row.dateBatch, maxLines: 1)
-                                        ])),
+                                Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(row.batch,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis),
+                                      Text(row.dateBatch, maxLines: 1)
+                                    ]),
                                 arrow: Icon(
                                     open
                                         ? Icons.expand_less

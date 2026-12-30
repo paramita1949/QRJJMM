@@ -1193,7 +1193,11 @@ class _DesktopInventoryState extends State<DesktopInventory> {
                           style: const TextStyle(
                               fontSize: 14, fontWeight: FontWeight.w600)),
                       subtitle: Text(
-                          '出库 $outbound 箱 · 入库 $inbound 箱 · ${group.value.length} 笔',
+                          [
+                            '出库 $outbound 箱',
+                            if (inbound != 0) '入库 $inbound 箱',
+                            '${group.value.length} 笔'
+                          ].join(' · '),
                           style: const TextStyle(fontSize: 12)),
                       children: [
                         for (final (movement, order) in group.value)
