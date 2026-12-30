@@ -180,6 +180,9 @@ class ProductDao {
     final options = <ProductInventoryOption>[];
     for (final product in products) {
       final batches = await availableBatchesForProduct(product.id);
+      if (batches.isEmpty) {
+        continue;
+      }
       final currentBoxes = batches.fold<int>(
         0,
         (sum, row) => sum + row.availableBoxes,

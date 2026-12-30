@@ -209,9 +209,13 @@ class _OrderEditScreenState extends State<OrderEditScreen> {
                     title: '产品明细',
                     children: [
                       DropdownButtonFormField<int>(
+                        key: ValueKey(
+                            'order-entry-product-${_selectedProduct?.id}'),
                         initialValue: _selectedProduct?.id,
                         validator: (value) => value == null ? '必选' : null,
-                        decoration: _inputDecoration('选择产品'),
+                        decoration: _inputDecoration('选择产品').copyWith(
+                          hintText: _products.isEmpty ? '暂无可用库存' : null,
+                        ),
                         items: _products
                             .map(_productOptionFor)
                             .map(
@@ -221,10 +225,14 @@ class _OrderEditScreenState extends State<OrderEditScreen> {
                               ),
                             )
                             .toList(),
-                        onChanged: (id) => _selectProduct(id),
+                        onChanged: _products.isEmpty
+                            ? null
+                            : (id) => _selectProduct(id),
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<int>(
+                        key: ValueKey(
+                            'order-entry-batch-${_selectedBatch?.batch.id}'),
                         initialValue: _selectedBatch?.batch.id,
                         validator: (value) => value == null ? '必选' : null,
                         decoration: _inputDecoration('选择批号'),
@@ -304,12 +312,31 @@ class _OrderEditScreenState extends State<OrderEditScreen> {
     final merchants = await _orderDao.recentMerchantNames(limit: 1000);
     _merchantHistoryNames = merchants;
     _batchCodesByProductDate = await _productDao.batchCodesByProductDate();
-    _productOptions = await _productDao.productsForOrderEntry();
-    _products = _productOptions.map((option) => option.product).toList();
-    if (_selectedProduct == null && _products.isNotEmpty) {
-      await _selectProduct(_products.first.id);
-    }
+    await _refreshProductOptions();
     return _OrderEditState(merchants: merchants);
+  }
+
+  Future<void> _refreshProductOptions() async {
+    final options = await _productDao.productsForOrderEntry();
+    final products = options.map((option) => option.product).toList();
+    final selected = products
+            .where((product) => product.id == _selectedProduct?.id)
+            .firstOrNull ??
+        products.firstOrNull;
+    final batches = selected == null
+        ? <AvailableBatch>[]
+        : await _productDao.availableBatchesForProduct(selected.id);
+    if (!mounted) return;
+    setState(() {
+      _productOptions = options;
+      _products = products;
+      _selectedProduct = selected;
+      _availableBatches = batches;
+      _selectedBatch = batches
+              .where((row) => row.batch.id == _selectedBatch?.batch.id)
+              .firstOrNull ??
+          batches.firstOrNull;
+    });
   }
 
   Future<void> _loadAiConfig() async {
@@ -1038,6 +1065,7 @@ class _OrderEditScreenState extends State<OrderEditScreen> {
       _draftOrderKey = currentKey;
       await _refreshMerchantHistory();
       await _reloadDraftLines(orderId: orderId, headerKey: currentKey);
+      await _refreshProductOptions();
       if (exitAfterSave) {
         if (!mounted) {
           return;
@@ -1073,6 +1101,7 @@ class _OrderEditScreenState extends State<OrderEditScreen> {
         );
         await _refreshMerchantHistory();
         await _reloadDraftLines(orderId: mergedOrderId, headerKey: currentKey);
+        await _refreshProductOptions();
         if (!mounted) {
           return;
         }
