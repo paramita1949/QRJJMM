@@ -140,8 +140,7 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
 
   void _productTextEdited() {
     final product = _products.where((p) => p.id == _chosenProduct).firstOrNull;
-    if (product != null &&
-        _productSearch.text != '${product.code} · ${product.name}') {
+    if (product != null && _productSearch.text != product.code) {
       setState(() {
         _chosenProduct = null;
         _chosenBatch = null;
@@ -202,8 +201,14 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
               rows.where((r) => r.batch.id == _chosenBatch).firstOrNull;
           if (_chosenProduct == null && chosen != null) {
             _chosenProduct = chosen.product.id;
-            _productSearch.text =
-                '${chosen.product.code} · ${chosen.product.name}';
+            _productSearch.text = chosen.product.code;
+          }
+          final selectedProduct =
+              allProducts.where((p) => p.id == _chosenProduct).firstOrNull;
+          if (selectedProduct != null &&
+              _productSearch.text ==
+                  '${selectedProduct.code} · ${selectedProduct.name}') {
+            _productSearch.text = selectedProduct.code;
           }
           if (_legacyPieces != null && chosen != null) {
             final old =

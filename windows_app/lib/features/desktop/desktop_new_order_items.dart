@@ -100,13 +100,32 @@ class DesktopNewOrderItems extends StatelessWidget {
                   requestFocusOnTap: true,
                   enableFilter: true,
                   enableSearch: true,
+                  filterCallback: (entries, filter) {
+                    final query = filter.trim().toLowerCase();
+                    final matchingIds = products
+                        .where((p) =>
+                            p.code.toLowerCase().contains(query) ||
+                            p.name.toLowerCase().contains(query))
+                        .map((p) => p.id)
+                        .toSet();
+                    return entries
+                        .where((e) => matchingIds.contains(e.value))
+                        .toList();
+                  },
+                  searchCallback: (entries, query) {
+                    final text = query.trim().toLowerCase();
+                    final index = entries.indexWhere((e) => products.any((p) =>
+                        p.id == e.value &&
+                        (p.code.toLowerCase().contains(text) ||
+                            p.name.toLowerCase().contains(text))));
+                    return index < 0 ? null : index;
+                  },
                   label: const Text('产品码'),
                   hintText: '输入产品码或品名',
                   leadingIcon: const Icon(Icons.search, size: 18),
                   dropdownMenuEntries: [
                     for (final p in products)
-                      DropdownMenuEntry(
-                          value: p.id, label: '${p.code} · ${p.name}')
+                      DropdownMenuEntry(value: p.id, label: p.code)
                   ],
                   onSelected: onProduct)),
           const SizedBox(height: 10),

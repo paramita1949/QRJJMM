@@ -1,7 +1,7 @@
 name: qrscan_windows
 description: Jiemei independent Windows warehouse application.
 publish_to: 'none'
-version: 4.13.6
+version: 4.13.7
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

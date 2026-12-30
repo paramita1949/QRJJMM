@@ -246,7 +246,7 @@ void main() {
     await t.enterText(
         find.descendant(of: product, matching: find.byType(TextField)), 'P2');
     await t.pumpAndSettle();
-    await t.tap(find.text('P2 · 产品二').last);
+    await t.tap(find.text('P2').last);
     await t.pumpAndSettle();
     expect((task.drafts['new-order'] as Map)['batch'], isNull);
     expect((task.drafts['new-order'] as Map)['product'], p2);

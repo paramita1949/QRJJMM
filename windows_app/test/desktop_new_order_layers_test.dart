@@ -204,7 +204,7 @@ void main() {
     await t.ensureVisible(productInput);
     await t.enterText(productInput, 'P001');
     await t.pumpAndSettle();
-    await t.tap(find.text('P001 · 产品一').last);
+    await t.tap(find.text('P001').last);
     await t.pumpAndSettle();
     await t.tap(find.byKey(ValueKey('new-order-batch-row-$b')));
     await t.pumpAndSettle();
