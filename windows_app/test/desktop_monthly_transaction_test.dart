@@ -96,7 +96,7 @@ void main() {
     final workspace = await DesktopWorkspace.load(store: store);
     final saved = jsonEncode(workspace.savedDocument);
     final task = DesktopTaskContext()
-      ..dateRange =
+      ..overviewDateRange =
           DateTimeRange(start: DateTime(2026, 7, 1), end: DateTime(2026, 7, 1));
     final opened = <String>[];
     addTearDown(() async {

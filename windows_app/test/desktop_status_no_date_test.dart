@@ -28,7 +28,7 @@ void main() {
       final task = DesktopTaskContext();
       final range =
           DateTimeRange(start: DateTime(2026, 7, 3), end: DateTime(2026, 7, 3));
-      task.dateRange = range;
+      task.overviewDateRange = range;
       await t.runAsync(() async {
         for (final day in [DateTime(2025, 1, 1), DateTime(2026, 7, 3)]) {
           await db.into(db.orders).insert(OrdersCompanion.insert(
@@ -71,7 +71,7 @@ void main() {
       final card = find.byKey(ValueKey('canvas-card-$type'));
       expect(find.descendant(of: card, matching: find.text('2026-07-03')),
           findsNothing);
-      task.dateRange =
+      task.overviewDateRange =
           DateTimeRange(start: DateTime(2024, 1, 1), end: DateTime(2024, 1, 1));
       await t.pumpWidget(app('first'));
       await settle();

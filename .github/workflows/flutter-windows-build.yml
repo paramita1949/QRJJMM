@@ -1,5 +1,5 @@
 name: JIEMEI Windows CI
-run-name: 'WINDOWS V4.13.7 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
+run-name: 'WINDOWS V4.13.8 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
 
 on:
   push:
@@ -78,7 +78,7 @@ jobs:
           test/desktop_source_scanner_alignment_test.dart test/desktop_picking_source_layout_test.dart test/desktop_inline_picking_test.dart
       - name: Windows core tests
         run: >-
-          flutter test test/desktop_new_order_code_only_test.dart test/desktop_hover_quantity_polish_test.dart test/desktop_header_mini_date_test.dart test/today_shipping_priority_test.dart test/desktop_inbound_mini_date_test.dart test/desktop_new_order_redesign_test.dart test/order_progress_quantity_test.dart test/desktop_inbound_filters_test.dart
+          flutter test test/desktop_module_date_isolation_test.dart test/desktop_new_order_code_only_test.dart test/desktop_hover_quantity_polish_test.dart test/desktop_header_mini_date_test.dart test/today_shipping_priority_test.dart test/desktop_inbound_mini_date_test.dart test/desktop_new_order_redesign_test.dart test/order_progress_quantity_test.dart test/desktop_inbound_filters_test.dart
           test/cloud_current_account_label_test.dart test/cloud_desktop_content_width_test.dart test/cloud_compact_layout_test.dart test/attendance_cloud_isolation_test.dart test/cloud_account_storage_test.dart test/cloud_backup_groups_test.dart test/cloud_auto_accounts_test.dart test/cloud_account_password_test.dart test/desktop_outbound_date_navigation_test.dart test/desktop_base_ledger_sort_test.dart test/desktop_settings_menu_test.dart test/desktop_separation_contract_test.dart test/desktop_order_query_test.dart
           test/desktop_data_test.dart test/desktop_status_flow_test.dart
           test/desktop_canvas_quiet_editor_test.dart test/desktop_date_dialog_test.dart

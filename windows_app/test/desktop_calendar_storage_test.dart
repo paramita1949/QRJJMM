@@ -43,7 +43,7 @@ void main() {
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
     final task = DesktopTaskContext()
-      ..dateRange =
+      ..calendarDateRange =
           DateTimeRange(start: DateTime(2026, 6, 4), end: DateTime(2026, 6, 4))
       ..calendarSelectedOrderId = order;
     await t.pumpWidget(captureUi(MaterialApp(

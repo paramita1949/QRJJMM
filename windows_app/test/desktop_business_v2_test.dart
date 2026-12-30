@@ -182,7 +182,7 @@ void main() {
     final store = MemoryDesktopStore();
     final prefs = await DesktopPreferences.load(store: store);
     final c = await DesktopWorkspaceCollection.load(store: store);
-    c.active.task.dateRange =
+    c.active.task.calendarDateRange =
         DateTimeRange(start: DateTime(2027, 1, 1), end: DateTime(2027, 1, 1));
     await t.pumpWidget(MaterialApp(
         home: DesktopShell(
@@ -219,7 +219,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('desktop-return-canvas')));
     await t.pumpAndSettle();
     expect(find.byType(DesktopOutboundCalendar), findsOneWidget);
-    expect(c.active.task.dateRange!.start, DateTime(2027, 1, 1));
+    expect(c.active.task.calendarDateRange!.start, DateTime(2027, 1, 1));
     expect(c.active.task.calendarSelectedOrderId, order);
     expect(t.takeException(), null);
     await t.pumpWidget(const SizedBox.shrink());

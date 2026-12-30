@@ -489,7 +489,7 @@ class _DesktopOutboundCalendarState extends State<DesktopOutboundCalendar> {
   bool _history = false;
   final ValueNotifier<String?> _hoverWaybill = ValueNotifier(null);
   DateTimeRange get _range =>
-      widget.task.dateRange ??
+      widget.task.calendarDateRange ??
       DateTimeRange(
           start: desktopDay(DateTime.now()), end: desktopDay(DateTime.now()));
   @override
@@ -526,7 +526,7 @@ class _DesktopOutboundCalendarState extends State<DesktopOutboundCalendar> {
 
   void _change(DateTimeRange? r) {
     setState(() {
-      widget.task.dateRange = r ??
+      widget.task.calendarDateRange = r ??
           DateTimeRange(
               start: desktopDay(DateTime.now()),
               end: desktopDay(DateTime.now()));

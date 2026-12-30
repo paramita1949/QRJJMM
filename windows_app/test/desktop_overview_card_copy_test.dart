@@ -43,7 +43,7 @@ void main() {
       final day = DateTime(2026, 8, 18);
       final range = DateTimeRange(
           start: scale == 1 ? day : DateTime(2026, 8, 17), end: day);
-      final task = DesktopTaskContext()..dateRange = range;
+      final task = DesktopTaskContext()..overviewDateRange = range;
       await t.runAsync(() async {
         for (final (index, status) in OrderStatus.values.indexed) {
           await db.into(db.orders).insert(OrdersCompanion.insert(
@@ -137,7 +137,7 @@ void main() {
         await settle();
         final allDates = type == 'pending-orders' || type == 'picked-orders';
         expect(task.overviewDateRange, range);
-        expect(task.dateRange, allDates ? isNull : range);
+        expect(task.dateRange, range);
         expect(opened, type == 'inventory' ? 'inventory' : 'order-list');
         if (type != 'inventory') {
           expect(

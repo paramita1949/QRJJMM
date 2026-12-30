@@ -152,7 +152,7 @@ void main() {
     addTearDown(db.close);
     await seed(db);
     final task = DesktopTaskContext()
-      ..dateRange =
+      ..calendarDateRange =
           DateTimeRange(start: DateTime(2026, 6, 4), end: DateTime(2026, 6, 4));
     await t.pumpWidget(captureUi(MaterialApp(
         theme: desktopCaptureTheme,
@@ -211,7 +211,7 @@ void main() {
       addTearDown(db.close);
       final (o, _) = await seed(db);
       final task = DesktopTaskContext()
-        ..dateRange = DateTimeRange(
+        ..calendarDateRange = DateTimeRange(
             start: DateTime(2026, 6, 4), end: DateTime(2026, 6, 4));
       await t.pumpWidget(captureUi(MaterialApp(
           theme: desktopCaptureTheme,

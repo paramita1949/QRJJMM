@@ -17,7 +17,7 @@ void main() {
     addTearDown(db.close);
     final (order, _) = await fixture.seed(db);
     final task = DesktopTaskContext()
-      ..dateRange =
+      ..calendarDateRange =
           DateTimeRange(start: DateTime(2026, 6, 4), end: DateTime(2026, 6, 4))
       ..calendarSelectedOrderId = order;
     await t.pumpWidget(captureUi(MaterialApp(

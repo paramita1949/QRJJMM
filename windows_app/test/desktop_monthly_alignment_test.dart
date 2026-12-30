@@ -173,7 +173,7 @@ void main() {
                 database: db,
                 workspace: workspace,
                 taskContext: DesktopTaskContext()
-                  ..dateRange = DateTimeRange(
+                  ..overviewDateRange = DateTimeRange(
                       start: DateTime(2026, 7), end: DateTime(2026, 7)),
                 onOpenModule: (_) {},
                 onNewOrder: () {}))));

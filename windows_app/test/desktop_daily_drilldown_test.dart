@@ -79,7 +79,7 @@ void main() {
       final w = await DesktopWorkspace.load(store: store);
       final original = jsonEncode(w.savedDocument);
       final task = DesktopTaskContext()
-        ..dateRange = DateTimeRange(
+        ..overviewDateRange = DateTimeRange(
             start: DateTime(2026, 6, 4), end: DateTime(2026, 6, 4));
       Widget app() => captureUi(MaterialApp(
           theme: desktopCaptureTheme,
@@ -145,7 +145,7 @@ void main() {
           of: card,
           matching: find.text('BATCH-A')));
       await t.pumpAndSettle();
-      task.dateRange =
+      task.overviewDateRange =
           DateTimeRange(start: DateTime(2026, 6, 5), end: DateTime(2026, 6, 5));
       await t.pumpWidget(app());
       await t.pumpAndSettle();

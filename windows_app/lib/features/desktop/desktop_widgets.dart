@@ -100,7 +100,6 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
     super.initState();
     final day = desktopDay(DateTime.now());
     _overviewRange = widget.taskContext?.overviewDateRange ??
-        widget.taskContext?.dateRange ??
         DateTimeRange(
             start: DateTime(day.year, day.month, day.day - 6), end: day);
     _reloadOverview();
@@ -110,9 +109,9 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
   @override
   void didUpdateWidget(DesktopDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.taskContext?.dateRange != null &&
-        widget.taskContext!.dateRange != _overviewRange) {
-      _overviewRange = widget.taskContext!.dateRange;
+    if (widget.taskContext?.overviewDateRange != null &&
+        widget.taskContext!.overviewDateRange != _overviewRange) {
+      _overviewRange = widget.taskContext!.overviewDateRange;
       _reloadOverview();
     }
     if (oldWidget.database != widget.database ||
@@ -139,7 +138,7 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
                       label: '统计日期',
                       onChanged: (r) => setState(() {
                             _overviewRange = r;
-                            widget.taskContext?.dateRange = r;
+                            widget.taskContext?.overviewDateRange = r;
                             _reloadOverview();
                           })),
                   TextButton.icon(
@@ -370,10 +369,7 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
                         final task = widget.taskContext;
                         if (task != null) {
                           task.overviewDateRange = _range;
-                          task.dateRange = allDates ? null : _range;
-                          if (stock || type == 'inventory-change') {
-                            task.inventoryRange = _range;
-                          } else {
+                          if (!stock && type != 'inventory-change') {
                             task.orderStatus = switch (type) {
                               'pending-orders' => 0,
                               'picked-orders' => 1,
@@ -429,7 +425,6 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
             onOpen: () {
               final task = widget.taskContext;
               if (task != null) {
-                task.dateRange = _range;
                 task.orderCreatedDate = true;
                 task.orderStatus = null;
                 task.orderOffset = 0;
@@ -454,7 +449,7 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
             range: _range,
             onDateChanged: (day) => setState(() {
                   _overviewRange = DateTimeRange(start: day, end: day);
-                  widget.taskContext?.dateRange = _overviewRange;
+                  widget.taskContext?.overviewDateRange = _overviewRange;
                   _reloadOverview();
                 }));
       case 'monthly-report':
@@ -506,7 +501,7 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
             label: '统计日期',
             onChanged: (range) => setState(() {
                   _overviewRange = range;
-                  widget.taskContext?.dateRange = range;
+                  widget.taskContext?.overviewDateRange = range;
                   _reloadOverview();
                 }));
       case 'date-range':
@@ -518,7 +513,7 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
           title: '日期范围',
           onApply: (range) {
             setState(() {
-              widget.taskContext?.dateRange = range;
+              widget.taskContext?.overviewDateRange = range;
               _overviewRange = range;
               _reloadOverview();
             });

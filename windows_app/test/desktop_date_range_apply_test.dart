@@ -55,7 +55,7 @@ void main() {
           await fixture.seed(db);
           final original = DateTimeRange(
               start: DateTime(2026, 6, 4), end: DateTime(2026, 6, 4));
-          final task = DesktopTaskContext()..dateRange = original;
+          final task = DesktopTaskContext()..dateRange = original..calendarDateRange = original;
           await t.pumpWidget(shell(
               order
                   ? DesktopOrderWorkbench(
@@ -106,14 +106,14 @@ void main() {
             }
           }
           await choose(t, DateTime(2026, 6, 3));
-          expect(task.dateRange, original);
+          expect((order ? task.dateRange : task.calendarDateRange), original);
           expect(find.byKey(const ValueKey('desktop-date-selection')),
               findsNothing);
           await t
               .ensureVisible(find.byKey(const ValueKey('desktop-date-cancel')));
           await t.tap(find.byKey(const ValueKey('desktop-date-cancel')));
           await t.pumpAndSettle();
-          expect(task.dateRange, original);
+          expect((order ? task.dateRange : task.calendarDateRange), original);
           if (find.byType(DesktopRangeCalendar).evaluate().isEmpty) {
             await t.tap(find.byKey(const ValueKey('desktop-date-calendar')));
             await t.pumpAndSettle();
@@ -123,15 +123,15 @@ void main() {
               .ensureVisible(find.byKey(const ValueKey('desktop-date-apply')));
           await t.tap(find.byKey(const ValueKey('desktop-date-apply')));
           await t.pumpAndSettle();
-          expect(task.dateRange!.start, DateTime(2026, 6, 3));
-          expect(task.dateRange!.end, DateTime(2026, 6, 3));
+          expect((order ? task.dateRange : task.calendarDateRange)!.start, DateTime(2026, 6, 3));
+          expect((order ? task.dateRange : task.calendarDateRange)!.end, DateTime(2026, 6, 3));
           if (find.byType(DesktopRangeCalendar).evaluate().isEmpty) {
             await t.tap(find.byKey(const ValueKey('desktop-date-calendar')));
             await t.pumpAndSettle();
           }
           await choose(t, DateTime(2026, 6, 5));
           await choose(t, DateTime(2026, 6, 2));
-          expect(task.dateRange!.start, DateTime(2026, 6, 3));
+          expect((order ? task.dateRange : task.calendarDateRange)!.start, DateTime(2026, 6, 3));
           expect(find.textContaining('范围：'), findsNothing);
           expect(find.textContaining('单日：'), findsNothing);
           if (width == 1920 && scale == 1) {
@@ -141,8 +141,8 @@ void main() {
               .ensureVisible(find.byKey(const ValueKey('desktop-date-apply')));
           await t.tap(find.byKey(const ValueKey('desktop-date-apply')));
           await t.pumpAndSettle();
-          expect(task.dateRange!.start, DateTime(2026, 6, 2));
-          expect(task.dateRange!.end, DateTime(2026, 6, 5));
+          expect((order ? task.dateRange : task.calendarDateRange)!.start, DateTime(2026, 6, 2));
+          expect((order ? task.dateRange : task.calendarDateRange)!.end, DateTime(2026, 6, 5));
           expect(t.takeException(), isNull);
           print(
               'BEHAVIOR ${order ? 'ORDER' : 'OUTBOUND'} cancel=unchanged single=2026-06-03 range=2026-06-02..2026-06-05');

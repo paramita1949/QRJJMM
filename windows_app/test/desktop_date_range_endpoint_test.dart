@@ -36,7 +36,7 @@ void main() {
         await fixture.seed(db);
         final original = DateTimeRange(
             start: DateTime(2026, 12, 24), end: DateTime(2026, 12, 24));
-        final task = DesktopTaskContext()..dateRange = original;
+        final task = DesktopTaskContext()..dateRange = original..calendarDateRange = original;
         await t.pumpWidget(shell(order
             ? DesktopOrderWorkbench(
                 database: db,
@@ -57,7 +57,7 @@ void main() {
         print(
             'FIRST ${order ? 'ORDER' : 'OUTBOUND'} initial24 click=${pair.$1} selected=$first');
         expect(first, DateTime(2026, 12, pair.$1));
-        expect(task.dateRange, original);
+        expect((order ? task.dateRange : task.calendarDateRange), original);
         await tapDate(t, pair.$2);
         final selected = t
             .widget<DesktopRangeCalendar>(find.byType(DesktopRangeCalendar))
@@ -84,20 +84,20 @@ void main() {
         await t.ensureVisible(find.byKey(const ValueKey('desktop-date-apply')));
         await t.tap(find.byKey(const ValueKey('desktop-date-apply')));
         await t.pumpAndSettle();
-        expect(task.dateRange, expected);
+        expect((order ? task.dateRange : task.calendarDateRange), expected);
         await tapDate(t, 3);
         await tapDate(t, 8);
         await t
             .ensureVisible(find.byKey(const ValueKey('desktop-date-cancel')));
         await t.tap(find.byKey(const ValueKey('desktop-date-cancel')));
         await t.pumpAndSettle();
-        expect(task.dateRange, expected);
+        expect((order ? task.dateRange : task.calendarDateRange), expected);
         await tapDate(t, 7);
         await t.ensureVisible(find.byKey(const ValueKey('desktop-date-apply')));
         await t.tap(find.byKey(const ValueKey('desktop-date-apply')));
         await t.pumpAndSettle();
         expect(
-            task.dateRange,
+            (order ? task.dateRange : task.calendarDateRange),
             DateTimeRange(
                 start: DateTime(2026, 12, 7), end: DateTime(2026, 12, 7)));
         expect(t.takeException(), isNull);

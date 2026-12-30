@@ -209,7 +209,7 @@ void main() {
       final workspace =
           await DesktopWorkspace.load(store: MemoryDesktopStore());
       final task = DesktopTaskContext()
-        ..dateRange = DateTimeRange(
+        ..overviewDateRange = DateTimeRange(
             start: DateTime(2026, 6, 4), end: DateTime(2026, 6, 4));
       await t.pumpWidget(captureUi(MaterialApp(
           theme: desktopCaptureTheme,

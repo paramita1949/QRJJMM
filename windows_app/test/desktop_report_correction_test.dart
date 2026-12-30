@@ -112,7 +112,7 @@ void main() {
     addTearDown(w.dispose);
     final original = jsonEncode(w.savedDocument);
     final task = DesktopTaskContext()
-      ..dateRange =
+      ..overviewDateRange =
           DateTimeRange(start: DateTime(2026, 7, 1), end: DateTime(2026, 7, 1));
     await t.pumpWidget(captureUi(MaterialApp(
         theme: desktopCaptureTheme,

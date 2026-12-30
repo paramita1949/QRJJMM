@@ -45,7 +45,7 @@ void main() {
   setUp(() async {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     task = DesktopTaskContext()
-      ..dateRange = DateTimeRange(
+      ..calendarDateRange = DateTimeRange(
           start: DateTime(2026, 12, 21), end: DateTime(2026, 12, 22));
     openedBatch = openedOrder = null;
     final product = await db.into(db.products).insert(ProductsCompanion.insert(
@@ -171,7 +171,7 @@ void main() {
     await end(t);
   });
   test('outbound dates aggregation and historical search unchanged', () async {
-    final rows = await desktopOutboundRows(db, task.dateRange);
+    final rows = await desktopOutboundRows(db, task.calendarDateRange);
     expect(rows.map((r) => r.boxes), [12, 4]);
     for (final query in [
       '001234567890123456',

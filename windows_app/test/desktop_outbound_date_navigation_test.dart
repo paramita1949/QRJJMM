@@ -17,7 +17,7 @@ void main() {
         final db = AppDatabase.forTesting(NativeDatabase.memory());
         addTearDown(db.close);
         final task = DesktopTaskContext()
-          ..dateRange = DateTimeRange(
+          ..calendarDateRange = DateTimeRange(
               start: DateTime(2026, 6, 30), end: DateTime(2026, 7, 2));
         await t.pumpWidget(captureUi(MaterialApp(
             theme: desktopCaptureTheme,
@@ -46,15 +46,15 @@ void main() {
             .ensureVisible(find.byKey(const ValueKey('desktop-date-next-day')));
         await t.tap(find.byKey(const ValueKey('desktop-date-next-day')));
         await t.pumpAndSettle();
-        expect(task.dateRange!.start, DateTime(2026, 7, 1));
-        expect(task.dateRange!.end, DateTime(2026, 7, 3));
+        expect(task.calendarDateRange!.start, DateTime(2026, 7, 1));
+        expect(task.calendarDateRange!.end, DateTime(2026, 7, 3));
         await open();
         await t.ensureVisible(
             find.byKey(const ValueKey('desktop-date-previous-day')));
         await t.tap(find.byKey(const ValueKey('desktop-date-previous-day')));
         await t.pumpAndSettle();
-        expect(task.dateRange!.start, DateTime(2026, 6, 30));
-        expect(task.dateRange!.end, DateTime(2026, 7, 2));
+        expect(task.calendarDateRange!.start, DateTime(2026, 6, 30));
+        expect(task.calendarDateRange!.end, DateTime(2026, 7, 2));
         expect(t.takeException(), isNull);
         if (width == 1440 && scale == 1) {
           await captureDesktopUi(t, 'outbound-day-navigation');

@@ -14,8 +14,9 @@ class DesktopTaskContext {
   int? orderStatus, selectedOrderId;
   int orderOffset = 0, orderSort = 0, orderRule = 0;
   bool orderCreatedDate = false;
-  DateTimeRange? dateRange;
-  // Overview time survives an all-date task opened from its status cards.
+  DateTimeRange? dateRange; // Order-list filter only.
+  DateTimeRange? calendarDateRange;
+  // Module date filters are independent session state.
   DateTimeRange? overviewDateRange;
   bool urgentOnly = false, exceptionOnly = false, pickedOnly = false;
   int? linkedOrderId,

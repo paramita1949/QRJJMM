@@ -107,7 +107,7 @@ void main() {
     addTearDown(db.close);
     await fixture.seed(db);
     final task = DesktopTaskContext()
-      ..dateRange =
+      ..calendarDateRange =
           DateTimeRange(start: DateTime(2026, 6, 4), end: DateTime(2026, 6, 4));
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -121,12 +121,12 @@ void main() {
         .widget<DesktopRangeCalendar>(find.byType(DesktopRangeCalendar))
         .onDateChanged(DateTime(2026, 6, 3));
     await t.pumpAndSettle();
-    expect(task.dateRange!.start, DateTime(2026, 6, 4));
+    expect(task.calendarDateRange!.start, DateTime(2026, 6, 4));
     expect(fixture.key('desktop-date-start'), findsNothing);
     expect(fixture.key('desktop-date-end'), findsNothing);
     await t.tap(fixture.key('desktop-date-apply'));
     await t.pumpAndSettle();
-    expect(task.dateRange!.start, DateTime(2026, 6, 3));
+    expect(task.calendarDateRange!.start, DateTime(2026, 6, 3));
     expect(fixture.key('desktop-date-apply'), findsOneWidget);
     print('OUTBOUND confirmedSelected=2026-06-03');
     await fixture.close(t);

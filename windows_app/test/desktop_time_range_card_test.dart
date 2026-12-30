@@ -54,7 +54,7 @@ void main() {
       await t.tap(button);
       await t.pumpAndSettle();
       expect(
-          task.dateRange,
+          task.overviewDateRange,
           DateTimeRange(
               start: DateTime(2026, 6, 1), end: DateTime(2026, 6, 6)));
       expect(t.takeException(), isNull);
