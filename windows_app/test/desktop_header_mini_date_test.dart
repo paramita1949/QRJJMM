@@ -86,6 +86,14 @@ void main() {
           expect(t.widget<TextField>(field).controller!.text, '2026-07-21');
           await t.enterText(field, '2027-01-03');
           await t.pumpAndSettle();
+          expect(
+              t
+                  .widget<EditableText>(find.descendant(
+                      of: field, matching: find.byType(EditableText)))
+                  .focusNode
+                  .hasFocus,
+              isTrue,
+              reason: 'manual typing must retain keyboard focus');
           await open();
           expect(
               t

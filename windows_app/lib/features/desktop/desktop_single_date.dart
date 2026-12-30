@@ -29,7 +29,7 @@ class DesktopSingleDateControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = MenuController();
-    final anchorKey = GlobalKey();
+    BuildContext? anchorContext;
     final colors = Theme.of(context).colorScheme;
     final size = MediaQuery.sizeOf(context);
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -55,7 +55,7 @@ class DesktopSingleDateControl extends StatelessWidget {
                   BorderSide(color: colors.outlineVariant))),
           menuChildren: [
             Builder(builder: (context) {
-              final anchor = anchorKey.currentContext?.findRenderObject();
+              final anchor = anchorContext?.findRenderObject();
               final bottom = anchor is RenderBox && anchor.hasSize
                   ? anchor.localToGlobal(Offset(0, anchor.size.height)).dy
                   : 0.0;
@@ -127,9 +127,10 @@ class DesktopSingleDateControl extends StatelessWidget {
             }
 
             if (anchorBuilder != null) {
-              return KeyedSubtree(
-                  key: anchorKey,
-                  child: anchorBuilder!(context, enabled ? toggle : null));
+              return Builder(builder: (context) {
+                anchorContext = context;
+                return anchorBuilder!(context, enabled ? toggle : null);
+              });
             }
             return SizedBox(
                 width: fullWidth ? double.infinity : null,
