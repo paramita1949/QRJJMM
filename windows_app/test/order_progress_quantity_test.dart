@@ -45,8 +45,12 @@ void main() {
                   ? 40
                   : i == 1
                       ? 80
-                      : 10,
-              boxesPerBoard: 40,
+                      : i == 3
+                          ? 40
+                          : i == 6
+                              ? 0
+                              : 10,
+              boxesPerBoard: i == 4 ? 0 : 40,
               piecesPerBox: 30,
               isPicked: Value(i.isEven)));
         }
@@ -85,7 +89,11 @@ void main() {
                   .evaluate()
                   .map((e) => (e.widget as Text).data)
                   .toList(),
-              ['72067', '·', boxes]);
+              i == 0
+                  ? ['72067', '·', boxes, '·', '1板+5箱']
+                  : i == 1
+                      ? ['72067', '·', boxes, '·', '2板']
+                      : ['72067', '·', boxes]);
           final codeRect = t.getRect(
               find.descendant(of: node(i), matching: find.text('72067')));
           final boxRect = t.getRect(
@@ -98,7 +106,15 @@ void main() {
             expect(boxRect.top, closeTo(codeRect.top, .1));
           }
         }
-        expect(find.textContaining('板'), findsNothing);
+        expect(find.descendant(of: node(3), matching: find.text('1板')),
+            findsOneWidget);
+        expect(find.descendant(of: node(4), matching: find.textContaining('板')),
+            findsNothing);
+        expect(find.descendant(of: node(6), matching: find.textContaining('板')),
+            findsNothing);
+        expect(find.textContaining('0板'), findsNothing);
+        expect(find.descendant(of: node(2), matching: find.textContaining('板')),
+            findsNothing);
         expect(find.textContaining('2029'), findsNothing);
         final bars = [
           for (var i = 0; i < ids.length; i++)

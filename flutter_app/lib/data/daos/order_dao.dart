@@ -1721,7 +1721,7 @@ class OrderBatchPickingProgress {
   final bool requiresTs;
   String get boardLabel {
     final size = boxesPerBoard;
-    if (size == null || size <= 0) return '板数未设置';
+    if (size == null || size <= 0 || boxes < size) return '';
     final rest = boxes % size;
     return '${boxes ~/ size}板${rest == 0 ? '' : '+$rest箱'}';
   }

@@ -1,5 +1,5 @@
 name: JIEMEI Windows CI
-run-name: 'WINDOWS V4.12.9 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
+run-name: 'WINDOWS V4.13.0 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
 
 on:
   push:

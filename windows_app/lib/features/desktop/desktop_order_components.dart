@@ -206,6 +206,14 @@ class _DesktopOrderBatchTrackState extends State<DesktopOrderBatchTrack> {
                                       color: hovered
                                           ? colors.onPrimaryContainer
                                           : colors.onSurfaceVariant)),
+                              if (batch.boardLabel.isNotEmpty) ...[
+                                Text('·', style: quantity),
+                                Text(batch.boardLabel,
+                                    style: quantity.copyWith(
+                                        color: hovered
+                                            ? colors.onPrimaryContainer
+                                            : colors.onSurfaceVariant)),
+                              ],
                             ]),
                         const SizedBox(height: 3),
                         LinearProgressIndicator(
@@ -240,7 +248,12 @@ class _DesktopOrderBatchTrackState extends State<DesktopOrderBatchTrack> {
             measure(batch.productCode, label) +
                 measure('${batch.boxes}箱', quantity) +
                 measure('·', quantity) +
-                18);
+                18 +
+                (batch.boardLabel.isEmpty
+                    ? 0
+                    : measure('·', quantity) +
+                        measure(batch.boardLabel, quantity) +
+                        8));
       }
       final perRow = math.min(
           3, math.max(1, ((bounds.maxWidth + 4) / (minimum + 4)).floor()));
