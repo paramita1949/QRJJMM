@@ -40,14 +40,17 @@ void main() {
 
             final label = desktopCaptureTheme.textTheme.labelSmall!
                 .copyWith(fontWeight: FontWeight.w700);
-            final minimum =
-                measure('板数未设置', label.copyWith(fontWeight: FontWeight.w500)) +
-                    10;
+            final minimum = measure('72067', label.copyWith(fontSize: 11)) +
+                measure('0箱',
+                    label.copyWith(fontSize: 11, fontWeight: FontWeight.w500)) +
+                measure('·',
+                    label.copyWith(fontSize: 11, fontWeight: FontWeight.w500)) +
+                18;
             final counter = measure(
                 '$count',
                 desktopCaptureTheme.textTheme.labelMedium!
                     .copyWith(fontWeight: FontWeight.w700));
-            layoutWidth = minimum * 3 + 8 + counter + 8 + 1;
+            layoutWidth = minimum * 3 + 8 + counter + 8 + 20;
           }
           await t.pumpWidget(captureUi(MaterialApp(
               theme: desktopCaptureTheme,
@@ -227,7 +230,7 @@ void main() {
           expect(t.getRect(label).right, lessThanOrEqualTo(width));
           expect(
               t.getRect(label).bottom, lessThanOrEqualTo(t.getRect(bar).top));
-          expect(t.getCenter(label).dx, closeTo(t.getCenter(bar).dx, 0.1));
+          expect(t.getRect(label).left, closeTo(t.getRect(bar).left, 0.1));
         }
         expect(find.text('4'), findsOneWidget);
         expect(t.takeException(), isNull);

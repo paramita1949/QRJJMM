@@ -1578,6 +1578,7 @@ class OrderDao {
             batchId: entry.key,
             productCode: productsById[entry.value.first.productId]!.code,
             actualBatch: batchesById[entry.key]!.actualBatch,
+            dateBatch: batchesById[entry.key]!.dateBatch,
             requiresTs: batchesById[entry.key]!.tsRequired,
             totalItems: entry.value.length,
             boxes: entry.value.fold<int>(0, (sum, item) => sum + item.boxes),
@@ -1711,11 +1712,12 @@ class OrderBatchPickingProgress {
     required this.totalItems,
     this.boxes = 0,
     this.boxesPerBoard,
+    this.dateBatch = '',
   });
   final int batchId, pickedItems, totalItems;
   final int boxes;
   final int? boxesPerBoard;
-  final String productCode, actualBatch;
+  final String productCode, actualBatch, dateBatch;
   final bool requiresTs;
   String get boardLabel {
     final size = boxesPerBoard;

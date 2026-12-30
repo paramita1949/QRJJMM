@@ -163,7 +163,10 @@ class _DesktopOrderBatchTrackState extends State<DesktopOrderBatchTrack> {
           visible: hovered,
           child: Tooltip(
             key: ValueKey('desktop-card-batch-segment-${batch.id}'),
-            message: '产品编码 ${batch.productCode} · 批号 ${batch.batch}',
+            message: [
+              batch.batch,
+              if (batch.dateBatch.isNotEmpty) batch.dateBatch
+            ].join(' · '),
             child: Semantics(
               selected: hovered,
               label: '产品编码 ${batch.productCode}，批号 ${batch.batch}',
@@ -184,37 +187,38 @@ class _DesktopOrderBatchTrackState extends State<DesktopOrderBatchTrack> {
                       border: Border.all(
                           color:
                               hovered ? colors.primary : Colors.transparent)),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(batch.productCode,
-                        textAlign: TextAlign.center,
-                        style: label.copyWith(
-                            color: hovered
-                                ? colors.onPrimaryContainer
-                                : colors.onSurface)),
-                    Text('${batch.boxes}箱',
-                        textAlign: TextAlign.center,
-                        style: quantity.copyWith(
-                            color: hovered
-                                ? colors.onPrimaryContainer
-                                : colors.onSurfaceVariant)),
-                    Text(batch.boardLabel,
-                        textAlign: TextAlign.center,
-                        style: quantity.copyWith(
-                            color: hovered
-                                ? colors.onPrimaryContainer
-                                : colors.onSurfaceVariant)),
-                    const SizedBox(height: 3),
-                    LinearProgressIndicator(
-                        value: batch.fraction,
-                        minHeight: 5,
-                        borderRadius: BorderRadius.circular(2),
-                        color: theme.brightness == Brightness.dark
-                            ? const Color(0xFF4ADE80)
-                            : const Color(0xFF15803D),
-                        backgroundColor: colors.outlineVariant,
-                        semanticsLabel:
-                            '产品码 ${batch.productCode}，批号 ${batch.batch} 拣货进度'),
-                  ]),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Wrap(
+                            spacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(batch.productCode,
+                                  style: label.copyWith(
+                                      color: hovered
+                                          ? colors.onPrimaryContainer
+                                          : colors.onSurface)),
+                              Text('·', style: quantity),
+                              Text('${batch.boxes}箱',
+                                  style: quantity.copyWith(
+                                      color: hovered
+                                          ? colors.onPrimaryContainer
+                                          : colors.onSurfaceVariant)),
+                            ]),
+                        const SizedBox(height: 3),
+                        LinearProgressIndicator(
+                            value: batch.fraction,
+                            minHeight: 5,
+                            borderRadius: BorderRadius.circular(2),
+                            color: theme.brightness == Brightness.dark
+                                ? const Color(0xFF4ADE80)
+                                : const Color(0xFF15803D),
+                            backgroundColor: colors.outlineVariant,
+                            semanticsLabel:
+                                '产品码 ${batch.productCode}，批号 ${batch.batch} 拣货进度'),
+                      ]),
                 ),
               ),
             ),
@@ -233,30 +237,32 @@ class _DesktopOrderBatchTrackState extends State<DesktopOrderBatchTrack> {
       for (final batch in batches) {
         minimum = math.max(
             minimum,
-            math.max(
-                    measure(batch.productCode, label),
-                    math.max(measure('${batch.boxes}箱', quantity),
-                        measure(batch.boardLabel, quantity))) +
-                10);
+            measure(batch.productCode, label) +
+                measure('${batch.boxes}箱', quantity) +
+                measure('·', quantity) +
+                18);
       }
       final perRow = math.min(
           3, math.max(1, ((bounds.maxWidth + 4) / (minimum + 4)).floor()));
-      return Column(mainAxisSize: MainAxisSize.min, children: [
-        for (var start = 0; start < batches.length; start += perRow) ...[
-          if (start > 0) const SizedBox(height: 4),
-          Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 4,
-              children: [
-                for (final batch in batches.skip(start).take(perRow))
-                  Expanded(child: node(batch)),
-                for (var column = math.min(perRow, batches.length - start);
-                    column < math.min(perRow, batches.length);
-                    column++)
-                  const Spacer(),
-              ]),
-        ],
-      ]);
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var start = 0; start < batches.length; start += perRow) ...[
+              if (start > 0) const SizedBox(height: 4),
+              Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 4,
+                  children: [
+                    for (final batch in batches.skip(start).take(perRow))
+                      Expanded(child: node(batch)),
+                    for (var column = math.min(perRow, batches.length - start);
+                        column < math.min(perRow, batches.length);
+                        column++)
+                      const Spacer(),
+                  ]),
+            ],
+          ]);
     });
     return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Expanded(child: track),

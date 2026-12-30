@@ -129,11 +129,14 @@ class DesktopPickingRow {
 class DesktopOrderBatchProgress {
   const DesktopOrderBatchProgress(
       this.id, this.batch, this.requiresTs, this.pickedLines, this.lines,
-      {required this.productCode, this.boxes = 0, this.boxesPerBoard});
+      {required this.productCode,
+      this.dateBatch = '',
+      this.boxes = 0,
+      this.boxesPerBoard});
   final int id, pickedLines, lines;
   final int boxes;
   final int? boxesPerBoard;
-  final String batch, productCode;
+  final String batch, productCode, dateBatch;
   final bool requiresTs;
 
   String get boardLabel {
@@ -577,9 +580,9 @@ class DesktopData {
             '''
       SELECT o.id, o.waybill_no, o.merchant_name, o.order_date, o.created_at, o.status,
         o.is_urgent, o.scanner_gun, COUNT(i.id) AS lines, COALESCE(SUM(i.boxes), 0) AS boxes,
-        (SELECT json_group_array(json_array(batch_id, actual_batch, ts_required, picked, lines, product_code, batch_boxes, board_size))
+        (SELECT json_group_array(json_array(batch_id, actual_batch, ts_required, picked, lines, product_code, batch_boxes, board_size, date_batch))
          FROM (
-           SELECT item.batch_id, batch.actual_batch, batch.ts_required, product.code AS product_code,
+           SELECT item.batch_id, batch.actual_batch, batch.ts_required, batch.date_batch, product.code AS product_code,
              COUNT(CASE WHEN item.is_picked = 1 THEN 1 END) AS picked,
              COUNT(*) AS lines, SUM(item.boxes) AS batch_boxes,
              CASE WHEN MIN(item.boxes_per_board) = MAX(item.boxes_per_board)
@@ -627,7 +630,8 @@ class DesktopData {
                               v[4] as int,
                               productCode: v[5] as String,
                               boxes: v[6] as int,
-                              boxesPerBoard: v[7] as int?))
+                              boxesPerBoard: v[7] as int?,
+                              dateBatch: v[8] as String))
                           .toList(growable: false),
                 ))
             .toList(growable: false));

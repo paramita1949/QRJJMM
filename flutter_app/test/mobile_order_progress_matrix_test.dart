@@ -86,7 +86,7 @@ void main() {
                 lessThanOrEqualTo(t.getRect(track).right));
             expect(
                 t.getRect(text).bottom, lessThanOrEqualTo(t.getRect(bar).top));
-            expect(t.getCenter(text).dx, closeTo(t.getCenter(bar).dx, 0.1));
+            expect(t.getRect(text).left, closeTo(t.getRect(bar).left, 0.1));
             expect(
                 t.widget<LinearProgressIndicator>(bar).value, batch.fraction);
           }

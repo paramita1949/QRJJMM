@@ -14,7 +14,8 @@ void main() {
   setUpAll(loadCaptureFonts);
   for (final width in [800.0, 1024.0, 1366.0, 1440.0, 1920.0]) {
     for (final scale in [1.0, 1.25, 1.5]) {
-      testWidgets('quantity progress hover $width/$scale', (t) async {
+      testWidgets('quantity progress horizontal hover $width/$scale',
+          (t) async {
         await t.binding.setSurfaceSize(Size(width, 1000));
         addTearDown(() => t.binding.setSurfaceSize(null));
         final db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -74,17 +75,31 @@ void main() {
         Finder node(int i) =>
             find.byKey(ValueKey('desktop-card-batch-segment-${ids[i]}'));
         expect(find.textContaining('TS'), findsNothing);
-        for (final (i, boxes, boards) in [
-          (0, '45箱', '1板+5箱'),
-          (1, '80箱', '2板'),
-          (2, '10箱', '0板+10箱')
-        ]) {
+        for (final (i, boxes) in [(0, '45箱'), (1, '80箱'), (2, '10箱')]) {
           expect(find.descendant(of: node(i), matching: find.text(boxes)),
               findsOneWidget);
-          expect(find.descendant(of: node(i), matching: find.text(boards)),
-              findsOneWidget);
-          expect(t.widget<Tooltip>(node(i)).message, '产品编码 72067 · 批号 B-$i');
+          expect(t.widget<Tooltip>(node(i)).message, 'B-$i · 2029.9.1');
+          expect(
+              find
+                  .descendant(of: node(i), matching: find.byType(Text))
+                  .evaluate()
+                  .map((e) => (e.widget as Text).data)
+                  .toList(),
+              ['72067', '·', boxes]);
+          final codeRect = t.getRect(
+              find.descendant(of: node(i), matching: find.text('72067')));
+          final boxRect = t.getRect(
+              find.descendant(of: node(i), matching: find.text(boxes)));
+          if (width == 220 && scale == 2) {
+            expect(boxRect.right, lessThanOrEqualTo(t.getRect(node(i)).right));
+            expect(boxRect.top, greaterThanOrEqualTo(codeRect.top));
+          } else {
+            expect(boxRect.left, greaterThanOrEqualTo(codeRect.right));
+            expect(boxRect.top, closeTo(codeRect.top, .1));
+          }
         }
+        expect(find.textContaining('板'), findsNothing);
+        expect(find.textContaining('2029'), findsNothing);
         final bars = [
           for (var i = 0; i < ids.length; i++)
             find.descendant(
