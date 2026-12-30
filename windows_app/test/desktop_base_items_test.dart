@@ -327,9 +327,15 @@ void main() {
     await start(t);
     await navigateDesktop(t, 'orders');
     await t.pumpAndSettle();
-    await t.ensureVisible(find.byTooltip('编辑商品数量'));
+    await t.ensureVisible(find.ancestor(
+        of: find
+            .byWidgetPredicate((w) => w is Icon && w.semanticLabel == '编辑商品数量'),
+        matching: find.byType(IconButton)));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('编辑商品数量'));
+    await t.tap(find.ancestor(
+        of: find
+            .byWidgetPredicate((w) => w is Icon && w.semanticLabel == '编辑商品数量'),
+        matching: find.byType(IconButton)));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('desktop-item-editor')), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);

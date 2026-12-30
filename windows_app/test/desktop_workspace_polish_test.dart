@@ -37,9 +37,7 @@ void main() {
     final area = key('label-studio-preview');
     expect(find.descendant(of: area, matching: find.text('双列订单标签')),
         findsOneWidget);
-    expect(
-        find.descendant(
-            of: area, matching: find.text('箱数 2000    组数 1000')),
+    expect(find.descendant(of: area, matching: find.text('箱数 2000    组数 1000')),
         findsOneWidget);
     final panel = t.getRect(key('order-label-panel')),
         settings = t.getRect(key('label-studio-settings'));
@@ -153,7 +151,15 @@ void main() {
     final stock = t.getRect(key('desktop-stock-panel')),
         last = t.getRect(key('order-line-cell-8-1'));
     expect(last.right, lessThan(stock.left));
-    expect(find.byTooltip('编辑商品数量').first.hitTestable(), findsOneWidget);
+    expect(
+        find
+            .ancestor(
+                of: find.byWidgetPredicate(
+                    (w) => w is Icon && w.semanticLabel == '编辑商品数量'),
+                matching: find.byType(IconButton))
+            .first
+            .hitTestable(),
+        findsOneWidget);
     expect(key('desktop-order-flow-compact'), findsOneWidget);
     expect(
         t.getRect(key('desktop-revert-outbound')).left -

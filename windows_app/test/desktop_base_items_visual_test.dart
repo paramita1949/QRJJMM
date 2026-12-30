@@ -113,7 +113,10 @@ void main() {
     await t.tap(find.text('关联运单'));
     await t.pumpAndSettle();
     await navigateDesktop(t, 'orders');
-    await t.tap(find.byTooltip('编辑商品数量'));
+    await t.tap(find.ancestor(
+        of: find
+            .byWidgetPredicate((w) => w is Icon && w.semanticLabel == '编辑商品数量'),
+        matching: find.byType(IconButton)));
     await t.pumpAndSettle();
     await capture('item-workspace');
     expect(t.takeException(), null);

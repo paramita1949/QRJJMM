@@ -117,11 +117,17 @@ void main() {
     expect(find.text('2 板'), findsNothing);
     expect(find.byTooltip('2板＋3箱'), findsOneWidget);
     expect(find.text('83 箱'), findsNWidgets(2));
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('desktop-summary-row-PRODUCT-CODE|FDVCZEZ|2026.12.22')), matching: find.text('PRODUCT-CODE')));
+    await t.tap(find.descendant(
+        of: find.byKey(const ValueKey(
+            'desktop-summary-row-PRODUCT-CODE|FDVCZEZ|2026.12.22')),
+        matching: find.text('PRODUCT-CODE')));
     await t.pump();
     final source = find.byKey(const ValueKey('desktop-source-orders'));
     expect(source, findsOneWidget);
-    await t.tap(find.descendant(of: find.byKey(const ValueKey('desktop-summary-row-PRODUCT-CODE|FDVCZEZ|2026.12.22')), matching: find.text('PRODUCT-CODE')));
+    await t.tap(find.descendant(
+        of: find.byKey(const ValueKey(
+            'desktop-summary-row-PRODUCT-CODE|FDVCZEZ|2026.12.22')),
+        matching: find.text('PRODUCT-CODE')));
     await t.pump();
     expect(source, findsNothing);
     await close(t);
@@ -177,7 +183,15 @@ void main() {
             t.getTopLeft(find.text('日期批号').first).dy);
         await t.drag(viewport, const Offset(-2200, 0));
         await t.pumpAndSettle();
-        expect(find.byTooltip('编辑商品数量').first.hitTestable(), findsOneWidget);
+        expect(
+            find
+                .ancestor(
+                    of: find.byWidgetPredicate(
+                        (w) => w is Icon && w.semanticLabel == '编辑商品数量'),
+                    matching: find.byType(IconButton))
+                .first
+                .hitTestable(),
+            findsOneWidget);
         expect(t.takeException(), isNull);
         await close(t);
       });
