@@ -297,10 +297,11 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                   ListTile(
                       key: ValueKey('base-product-${p.id}'),
                       title: Text(p.code),
-                      subtitle: Tooltip(
-                          message: p.name,
-                          child: Text(p.name,
-                              maxLines: 3, overflow: TextOverflow.ellipsis)),
+                      subtitle: _clippedBaseValue(
+                          p.name,
+                          Text(p.name,
+                              maxLines: 3, overflow: TextOverflow.ellipsis),
+                          maxLines: 3),
                       selected: _product == p.id,
                       onTap: () => _choose(product: p.id)),
               ])),
@@ -483,10 +484,11 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                         ? Alignment.centerRight
                         : Alignment.centerLeft,
                     child: child)));
-        Widget value(String text, {String? tooltip}) => Tooltip(
-            message: tooltip ?? text,
-            child: Text(text,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: body));
+        Widget value(String text) => _clippedBaseValue(
+            text,
+            Text(text,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: body),
+            style: body);
         Widget heading(int i) {
           final column = columns[i];
           final sortable =
@@ -553,17 +555,16 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                                 final r = rows[i];
                                 final id = r.batch.id;
                                 final cells = [
-                                  value(r.product.code,
-                                      tooltip:
-                                          '${r.product.code} · ${r.product.name}'),
-                                  Tooltip(
-                                      message: r.batch.actualBatch,
-                                      child: BatchCodeText(
+                                  value(r.product.code),
+                                  _clippedBaseValue(
+                                      r.batch.actualBatch,
+                                      BatchCodeText(
                                           database: widget.database,
                                           productCode: r.product.code,
                                           dateBatch: r.batch.dateBatch,
                                           batch: r.batch.actualBatch,
-                                          style: body)),
+                                          style: body),
+                                      style: body),
                                   value(r.batch.dateBatch),
                                   value(r.batch.receivedAt == null
                                       ? '—'
@@ -846,3 +847,19 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
         });
       });
 }
+
+// Reveal only text that is actually clipped, not a duplicate of visible cells.
+Widget _clippedBaseValue(String text, Widget child,
+        {TextStyle? style, int maxLines = 1}) =>
+    LayoutBuilder(builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(
+            text: text, style: DefaultTextStyle.of(context).style.merge(style)),
+        maxLines: maxLines,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: constraints.maxWidth);
+      final clipped = painter.didExceedMaxLines;
+      painter.dispose();
+      return clipped ? Tooltip(message: text, child: child) : child;
+    });

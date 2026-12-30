@@ -145,7 +145,8 @@ class _DesktopOrderBatchTrackState extends State<DesktopOrderBatchTrack> {
     final colors = theme.colorScheme;
     final label = theme.textTheme.labelSmall!
         .copyWith(fontSize: 11, fontWeight: FontWeight.w700);
-    final quantity = label.copyWith(fontWeight: FontWeight.w500);
+    final quantity =
+        label.copyWith(fontWeight: FontWeight.w600, color: colors.primary);
     double measure(String text, TextStyle style) {
       final painter = TextPainter(
           text: TextSpan(text: text, style: style),
@@ -201,18 +202,10 @@ class _DesktopOrderBatchTrackState extends State<DesktopOrderBatchTrack> {
                                           ? colors.onPrimaryContainer
                                           : colors.onSurface)),
                               Text('·', style: quantity),
-                              Text('${batch.boxes}箱',
-                                  style: quantity.copyWith(
-                                      color: hovered
-                                          ? colors.onPrimaryContainer
-                                          : colors.onSurfaceVariant)),
+                              Text('${batch.boxes}箱', style: quantity),
                               if (batch.boardLabel.isNotEmpty) ...[
                                 Text('·', style: quantity),
-                                Text(batch.boardLabel,
-                                    style: quantity.copyWith(
-                                        color: hovered
-                                            ? colors.onPrimaryContainer
-                                            : colors.onSurfaceVariant)),
+                                Text(batch.boardLabel, style: quantity),
                               ],
                             ]),
                         const SizedBox(height: 3),
