@@ -486,13 +486,13 @@ class _DesktopOrderDetailState extends State<DesktopOrderDetail> {
                           style: Theme.of(context).textTheme.bodySmall),
                     FilterChip(
                         key: const ValueKey('desktop-order-urgent'),
-                        label: Text('紧急',
+                        label: Text('今日出货',
                             style: TextStyle(
                                 color: o.isUrgent ? Colors.red.shade700 : null,
                                 fontWeight: FontWeight.w600)),
-                        selected: o.isUrgent,
+                        selected: o.isUrgent && o.status != OrderStatus.done,
                         showCheckmark: false,
-                        onSelected: _busy
+                        onSelected: _busy || o.status == OrderStatus.done
                             ? null
                             : (value) => _run(() => OrderDao(widget.database)
                                 .setUrgent(o.id, value))),

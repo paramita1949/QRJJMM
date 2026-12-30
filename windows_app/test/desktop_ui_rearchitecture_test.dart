@@ -183,7 +183,7 @@ void main() {
           .byKey(const ValueKey('desktop-workspace-c'))
           .evaluate()
           .isNotEmpty;
-      final advancedHidden = find.text('加急').evaluate().isNotEmpty &&
+      final advancedHidden = find.text('今日出货').evaluate().isNotEmpty &&
           find.text('含已拣商品').evaluate().isNotEmpty;
       final summaryVisible = find
           .byKey(const ValueKey('desktop-order-view-tabs'))

@@ -103,6 +103,9 @@ class OrderDao {
         .write(
       OrdersCompanion(
         status: Value(status),
+        isUrgent: status == OrderStatus.done
+            ? const Value(false)
+            : const Value.absent(),
         updatedAt: Value(DateTime.now()),
       ),
     );
@@ -110,7 +113,11 @@ class OrderDao {
 
   Future<void> setUrgent(int orderId, bool isUrgent) async {
     await (_database.update(_database.orders)
-          ..where((table) => table.id.equals(orderId)))
+          ..where((table) =>
+              table.id.equals(orderId) &
+              (isUrgent
+                  ? table.status.isNotValue(OrderStatus.done.index)
+                  : const Constant(true))))
         .write(
       OrdersCompanion(
         isUrgent: Value(isUrgent),
@@ -868,6 +875,7 @@ class OrderDao {
           merchantName: order.merchantName,
           orderDate: order.orderDate,
           status: order.status,
+          isUrgent: order.isUrgent && order.status != OrderStatus.done,
           scannerGun: order.scannerGun,
           itemCount: stats?.count ?? 0,
           totalBoxes: stats?.totalBoxes ?? 0,
@@ -930,7 +938,7 @@ class OrderDao {
       vars.add(Variable.withDateTime(end));
     }
     if (urgentOnly) {
-      where.add('o.is_urgent = 1');
+      where.add('o.is_urgent = 1 AND o.status != 2');
     }
     if (merchantNames.isNotEmpty) {
       where.add(
@@ -1055,7 +1063,7 @@ class OrderDao {
       vars.add(Variable.withDateTime(end));
     }
     if (urgentOnly) {
-      where.add('o.is_urgent = 1');
+      where.add('o.is_urgent = 1 AND o.status != 2');
     }
     if (merchantNames.isNotEmpty) {
       where.add(
@@ -1155,7 +1163,7 @@ class OrderDao {
       vars.add(Variable.withDateTime(end));
     }
     if (urgentOnly) {
-      where.add('o.is_urgent = 1');
+      where.add('o.is_urgent = 1 AND o.status != 2');
     }
     final rows = await _database
         .customSelect(
@@ -1249,6 +1257,7 @@ class OrderDao {
             status: status,
             dateRange: dateRange,
             unfinishedOnly: unfinishedOnly,
+            urgentOnly: urgentOnly,
             offset: offset,
             limit: limit,
           )
@@ -1284,7 +1293,8 @@ class OrderDao {
       countQuery.where(orderTable.orderDate.isBetweenValues(start, end));
     }
     if (urgentOnly) {
-      countQuery.where(orderTable.isUrgent.equals(true));
+      countQuery.where(orderTable.isUrgent.equals(true) &
+          orderTable.status.isNotValue(OrderStatus.done.index));
     }
     final total = exceptionOnly
         ? exceptionOrderIds!.total
@@ -1316,10 +1326,14 @@ class OrderDao {
       query.where((table) => table.orderDate.isBetweenValues(start, end));
     }
     if (urgentOnly) {
-      query.where((table) => table.isUrgent.equals(true));
+      query.where((table) =>
+          table.isUrgent.equals(true) &
+          table.status.isNotValue(OrderStatus.done.index));
     }
     if (!exceptionOnly) {
       query.orderBy([
+        (table) => OrderingTerm.desc(
+            table.isUrgent & table.status.isNotValue(OrderStatus.done.index)),
         (table) => OrderingTerm.asc(table.status),
         (table) => OrderingTerm.desc(table.orderDate),
         (table) => OrderingTerm.desc(table.createdAt),
@@ -1395,6 +1409,7 @@ class OrderDao {
           merchantName: order.merchantName,
           orderDate: order.orderDate,
           status: order.status,
+          isUrgent: order.isUrgent && order.status != OrderStatus.done,
           scannerGun: order.scannerGun,
           itemCount: stats?.count ?? 0,
           totalBoxes: stats?.totalBoxes ?? 0,
@@ -1425,10 +1440,14 @@ class OrderDao {
     OrderStatus? status,
     DateTimeRange? dateRange,
     bool unfinishedOnly = false,
+    bool urgentOnly = false,
     required int offset,
     required int limit,
   }) async {
-    final where = <String>['oi.is_exception = 1'];
+    final where = <String>[
+      'oi.is_exception = 1',
+      if (urgentOnly) 'o.is_urgent=1 AND o.status!=2'
+    ];
     final vars = <Variable<Object>>[];
     if (unfinishedOnly) {
       where.add('o.status != ?');
@@ -1474,7 +1493,7 @@ class OrderDao {
       FROM orders o
       INNER JOIN order_items oi ON oi.order_id = o.id
       WHERE $whereSql
-      ORDER BY o.order_date DESC, o.created_at DESC
+      ORDER BY CASE WHEN o.is_urgent=1 AND o.status!=2 THEN 0 ELSE 1 END ASC, o.order_date DESC, o.created_at DESC
       LIMIT ? OFFSET ?
       ''',
       variables: [
@@ -1745,6 +1764,7 @@ class OrderSummary {
     required this.locationsText,
     required this.restockSummaryText,
     this.batchPickingProgress = const [],
+    this.isUrgent = false,
   });
 
   final int id;
@@ -1752,6 +1772,8 @@ class OrderSummary {
   final String merchantName;
   final DateTime orderDate;
   final OrderStatus status;
+  final bool isUrgent;
+  bool get needsTodayShipping => isUrgent && status != OrderStatus.done;
   final String? scannerGun;
   final int itemCount;
   final int totalBoxes;

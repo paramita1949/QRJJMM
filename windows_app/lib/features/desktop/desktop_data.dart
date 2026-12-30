@@ -373,7 +373,7 @@ class DesktopData {
         conditions.add(
             'NOT EXISTS (SELECT 1 FROM order_items r WHERE r.order_id=o.id)');
       }
-      if (urgentOnly) conditions.add('o.is_urgent = 1');
+      if (urgentOnly) conditions.add('o.is_urgent = 1 AND o.status != 2');
       if (exceptionOnly) {
         conditions.add(
             'EXISTS (SELECT 1 FROM order_items e WHERE e.order_id=o.id AND e.is_exception=1)');
@@ -596,7 +596,7 @@ class DesktopData {
       FROM orders o LEFT JOIN order_items i ON i.order_id = o.id
       ${conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}'}
       GROUP BY o.id
-      ORDER BY ${sort.sql}
+      ORDER BY CASE WHEN o.is_urgent = 1 AND o.status != 2 THEN 0 ELSE 1 END ASC, ${sort.sql}
       LIMIT ? OFFSET ?
     ''',
             variables: variables,
@@ -615,7 +615,8 @@ class DesktopData {
                   date: row.read<DateTime>('order_date'),
                   createdAt: row.read<DateTime>('created_at'),
                   status: OrderStatus.values[row.read<int>('status')],
-                  urgent: row.read<bool>('is_urgent'),
+                  urgent: row.read<bool>('is_urgent') &&
+                      row.read<int>('status') != OrderStatus.done.index,
                   boxes: row.read<int>('boxes'),
                   lines: row.read<int>('lines'),
                   scannerGun: row.readNullable<String>('scanner_gun'),

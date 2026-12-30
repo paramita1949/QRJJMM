@@ -902,9 +902,11 @@ class _HeaderCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   GestureDetector(
-                    onTap: () => onToggleUrgent(!detail.order.isUrgent),
+                    onTap: detail.order.status == OrderStatus.done
+                        ? null
+                        : () => onToggleUrgent(!detail.order.isUrgent),
                     child: const Text(
-                      '紧急',
+                      '今日出货',
                       style: TextStyle(
                         color: Color(0xFFDC2626),
                         fontSize: 13,
@@ -914,8 +916,11 @@ class _HeaderCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   _InlineToggleSwitch(
-                    value: detail.order.isUrgent,
-                    onTap: () => onToggleUrgent(!detail.order.isUrgent),
+                    value: detail.order.isUrgent &&
+                        detail.order.status != OrderStatus.done,
+                    onTap: detail.order.status == OrderStatus.done
+                        ? null
+                        : () => onToggleUrgent(!detail.order.isUrgent),
                   ),
                 ],
               ),
@@ -1647,14 +1652,14 @@ class _InlineToggleSwitch extends StatelessWidget {
   });
 
   final bool value;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       toggled: value,
-      label: '紧急开关',
+      label: '今日出货开关',
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,

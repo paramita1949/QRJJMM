@@ -110,8 +110,8 @@ class DesktopLineTable extends StatelessWidget {
                               MediaQuery.textScalerOf(context).scale(16) + 20),
                           color: colors.surfaceContainerLow,
                           child: Row(children: [
-                            for (var i = 0; i < titles.length; i++)
-                              if (i != 1) cell(i, Text(titles[i]))
+                            for (final i in [7, 0, 2, 3, 5, 4, 6, 8])
+                              cell(i, Text(titles[i]))
                           ])),
                       Expanded(
                           child: lines.isEmpty
@@ -146,6 +146,22 @@ class DesktopLineTable extends StatelessWidget {
                                                                 .outlineVariant))),
                                                 child: Row(children: [
                                                   rowCell(
+                                                      7,
+                                                      Checkbox(
+                                                          semanticLabel:
+                                                              '拣货 ${l.product.name} ${l.batch.actualBatch}',
+                                                          value:
+                                                              l.item.isPicked,
+                                                          onChanged: busy ||
+                                                                  detail.order
+                                                                          .status ==
+                                                                      OrderStatus
+                                                                          .done
+                                                              ? null
+                                                              : (v) => onPicked(
+                                                                  l,
+                                                                  v ?? false))),
+                                                  rowCell(
                                                       0,
                                                       text(l.product.code,
                                                           strong: true,
@@ -173,10 +189,6 @@ class DesktopLineTable extends StatelessWidget {
                                                   rowCell(3,
                                                       text(l.batch.dateBatch)),
                                                   rowCell(
-                                                      4,
-                                                      text(
-                                                          '${l.item.boxes * l.item.piecesPerBox}')),
-                                                  rowCell(
                                                       5,
                                                       text(
                                                           (l.batch.boxesPerLayer) ==
@@ -194,6 +206,10 @@ class DesktopLineTable extends StatelessWidget {
                                                           strong: true)),
                                                   // TS is the persisted requirement, never a completion indicator.
                                                   rowCell(
+                                                      4,
+                                                      text(
+                                                          '${l.item.boxes * l.item.piecesPerBox}')),
+                                                  rowCell(
                                                       6,
                                                       l.batch.tsRequired
                                                           ? const Tooltip(
@@ -201,22 +217,6 @@ class DesktopLineTable extends StatelessWidget {
                                                               child: Text('TS'))
                                                           : const SizedBox
                                                               .shrink()),
-                                                  rowCell(
-                                                      7,
-                                                      Checkbox(
-                                                          semanticLabel:
-                                                              '拣货 ${l.product.name} ${l.batch.actualBatch}',
-                                                          value:
-                                                              l.item.isPicked,
-                                                          onChanged: busy ||
-                                                                  detail.order
-                                                                          .status ==
-                                                                      OrderStatus
-                                                                          .done
-                                                              ? null
-                                                              : (v) => onPicked(
-                                                                  l,
-                                                                  v ?? false))),
                                                   rowCell(
                                                       8,
                                                       IconButton(

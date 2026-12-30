@@ -85,7 +85,7 @@ void main() {
     expect(t.widget<Checkbox>(find.byType(Checkbox).first).value, false);
     expect(t.widget<Checkbox>(find.byType(Checkbox).last).value, true);
     final scroll = find.byKey(const ValueKey('desktop-line-horizontal'));
-    await t.drag(scroll, const Offset(-1600, 0));
+    await t.drag(scroll, const Offset(1600, 0));
     await t.pumpAndSettle();
     await t.tap(find.byType(Checkbox).first);
     await t.pump();
@@ -202,7 +202,7 @@ void main() {
     expect((await OrderDao(db).orderDetail(id)).order.isUrgent, false);
     expect(find.byTooltip('打印标签'), findsOneWidget);
     final scroll = find.byKey(const ValueKey('desktop-line-horizontal'));
-    await t.drag(scroll, const Offset(-2200, 0));
+    await t.drag(scroll, const Offset(2200, 0));
     await t.pumpAndSettle();
     await t.tap(find.byType(Checkbox).first);
     await t.pumpAndSettle();

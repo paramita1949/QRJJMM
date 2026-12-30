@@ -36,7 +36,8 @@ class _DesktopOrderHeaderEditorState extends State<DesktopOrderHeaderEditor> {
     final draft = widget.task?.drafts[_key];
     final data = draft is Map ? draft : {};
     _scanner = data['scanner'] as String? ?? widget.order.scannerGun ?? '';
-    _urgent = data['urgent'] as bool? ?? widget.order.isUrgent;
+    _urgent = (data['urgent'] as bool? ?? widget.order.isUrgent) &&
+        widget.order.status != OrderStatus.done;
     _number =
         TextEditingController(text: data['number'] ?? widget.order.waybillNo);
     _merchant = TextEditingController(
@@ -139,12 +140,12 @@ class _DesktopOrderHeaderEditorState extends State<DesktopOrderHeaderEditor> {
             Wrap(spacing: 8, runSpacing: 4, children: [
               FilterChip(
                   key: const ValueKey('desktop-header-urgent'),
-                  label: Text('紧急',
+                  label: Text('今日出货',
                       style: TextStyle(
                           color: _urgent ? Colors.red.shade700 : null)),
                   selected: _urgent,
                   showCheckmark: false,
-                  onSelected: _saving
+                  onSelected: _saving || widget.order.status == OrderStatus.done
                       ? null
                       : (v) {
                           setState(() => _urgent = v);

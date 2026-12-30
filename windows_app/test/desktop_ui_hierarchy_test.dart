@@ -149,7 +149,7 @@ void main() {
           .byKey(const ValueKey('desktop-workspace-c'))
           .evaluate()
           .isNotEmpty;
-      final advancedHidden = find.text('加急').evaluate().isNotEmpty &&
+      final advancedHidden = find.text('今日出货').evaluate().isNotEmpty &&
           find.text('含已拣商品').evaluate().isNotEmpty;
       final heading = find.byKey(const ValueKey('desktop-order-heading'));
       final alignedHeader = heading.evaluate().isNotEmpty &&
@@ -171,11 +171,11 @@ void main() {
       expect(find.byKey(ValueKey('desktop-order-$order')), findsOneWidget);
       expect(find.byKey(const ValueKey('desktop-order-view-tabs')),
           findsOneWidget);
-      await t.tap(find.widgetWithText(FilterChip, '加急'));
+      await t.tap(find.widgetWithText(FilterChip, '今日出货'));
       await t.pumpAndSettle();
       expect(c.active.task.urgentOnly, true);
       expect(find.byKey(ValueKey('desktop-order-$order')), findsNothing);
-      await t.tap(find.widgetWithText(FilterChip, '加急'));
+      await t.tap(find.widgetWithText(FilterChip, '今日出货'));
       await t.pumpAndSettle();
       expect(c.active.task.urgentOnly, false);
       if (width == 1440) {

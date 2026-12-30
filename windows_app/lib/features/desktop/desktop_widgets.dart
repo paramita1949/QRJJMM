@@ -773,7 +773,7 @@ class _DesktopOrderWorkbenchState extends State<DesktopOrderWorkbench> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       for (final entry in [
-                        ('加急', _urgentOnly),
+                        ('今日出货', _urgentOnly),
                         ('异常', _exceptionOnly),
                         ('含已拣商品', _pickedOnly)
                       ])
@@ -781,7 +781,7 @@ class _DesktopOrderWorkbenchState extends State<DesktopOrderWorkbench> {
                             label: Text(entry.$1),
                             selected: entry.$2,
                             onSelected: (v) => setState(() {
-                                  if (entry.$1 == '加急') {
+                                  if (entry.$1 == '今日出货') {
                                     _urgentOnly = v;
                                   } else if (entry.$1 == '异常') {
                                     _exceptionOnly = v;
@@ -1180,9 +1180,16 @@ class _DesktopOrderWorkbenchState extends State<DesktopOrderWorkbench> {
                 color: selected ? colors.primaryContainer : colors.surface,
                 shape: RoundedRectangleBorder(
                     side: BorderSide(
-                        color:
-                            selected ? colors.primary : colors.outlineVariant,
-                        width: selected ? 1.5 : 1),
+                        color: row.urgent
+                            ? colors.error
+                            : selected
+                                ? colors.primary
+                                : colors.outlineVariant,
+                        width: row.urgent
+                            ? 2
+                            : selected
+                                ? 1.5
+                                : 1),
                     borderRadius: BorderRadius.circular(6)),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -1217,7 +1224,7 @@ class _DesktopOrderWorkbenchState extends State<DesktopOrderWorkbench> {
                                             fontSize: 15,
                                             fontWeight: FontWeight.w600))),
                                 if (row.urgent)
-                                  Text('紧急',
+                                  Text('今日出货',
                                       style: TextStyle(
                                           color: Colors.red.shade700,
                                           fontWeight: FontWeight.w600)),

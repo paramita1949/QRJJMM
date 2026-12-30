@@ -1421,9 +1421,15 @@ class _OrderCardContent extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
       child: Container(
+        key: ValueKey('mobile-order-card-${order.id}'),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
+          border: Border.all(
+              color: order.needsTodayShipping
+                  ? const Color(0xFFDC2626)
+                  : Colors.transparent,
+              width: 2),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
@@ -1500,6 +1506,12 @@ class _OrderCardContent extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (order.needsTodayShipping)
+                  const Text('今日出货',
+                      style: TextStyle(
+                          color: Color(0xFFDC2626),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12)),
                 if (order.hasException) const _ExceptionPill(),
                 if (order.itemCount == 1 && order.locationsText.isNotEmpty)
                   Text(
@@ -2322,7 +2334,7 @@ class _RestockAggregateCard extends StatelessWidget {
                   if (showUrgentFilter) ...[
                     const SizedBox(width: 8),
                     _QuickChip(
-                      label: '紧急',
+                      label: '今日出货',
                       selected: urgentOnly,
                       onTap: onToggleUrgent,
                     ),
