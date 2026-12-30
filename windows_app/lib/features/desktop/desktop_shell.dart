@@ -586,7 +586,7 @@ class _DesktopShellState extends State<DesktopShell> {
 
   Future<void> _createWorkspace(BuildContext context) async {
     String name = '';
-    bool empty = false, saving = false;
+    bool saving = false;
     String? error;
     await showDialog<void>(
         context: context,
@@ -595,34 +595,24 @@ class _DesktopShellState extends State<DesktopShell> {
             builder: (dialogContext, update) => PopScope(
                 canPop: !saving,
                 child: AlertDialog(
-                    title: const Text('新建工作台'),
+                    title: const Text('新建工作台',
+                        style: TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w600)),
                     content: SizedBox(
-                        width: 360,
-                        child:
-                            Column(mainAxisSize: MainAxisSize.min, children: [
-                          TextFormField(
-                              key: const ValueKey('desktop-workspace-name'),
-                              autofocus: true,
-                              maxLength: 24,
-                              enabled: !saving,
-                              decoration: InputDecoration(
-                                  labelText: '标签名称',
-                                  hintText: '例如：今日订单、仓库复核',
-                                  errorText: error),
-                              onChanged: (value) {
-                                name = value;
-                                if (error != null) update(() => error = null);
-                              }),
-                          CheckboxListTile(
-                              value: empty,
-                              title: const Text('从空白画布开始'),
-                              subtitle: const Text('不勾选则使用业务优先默认布局；不复制业务草稿。'),
-                              contentPadding: EdgeInsets.zero,
-                              onChanged: saving
-                                  ? null
-                                  : (value) =>
-                                      update(() => empty = value ?? false)),
-                        ])),
+                        width: 320,
+                        child: TextFormField(
+                            key: const ValueKey('desktop-workspace-name'),
+                            autofocus: true,
+                            maxLength: 24,
+                            enabled: !saving,
+                            decoration: InputDecoration(
+                                labelText: '名称',
+                                counterText: '',
+                                errorText: error),
+                            onChanged: (value) {
+                              name = value;
+                              if (error != null) update(() => error = null);
+                            })),
                     actions: [
                       TextButton(
                           onPressed: saving
@@ -634,7 +624,7 @@ class _DesktopShellState extends State<DesktopShell> {
                               ? null
                               : () async {
                                   if (name.trim().isEmpty) {
-                                    update(() => error = '请填写标签名称');
+                                    update(() => error = '请填写名称');
                                     return;
                                   }
                                   update(() {
@@ -643,7 +633,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                   });
                                   try {
                                     await _workspaces!
-                                        .create(name, empty: empty);
+                                        .create(name, empty: true);
                                     if (dialogContext.mounted) {
                                       Navigator.pop(dialogContext);
                                     }

@@ -343,7 +343,7 @@ class DesktopWorkspaceCollection extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> create(String title, {bool empty = false}) async {
+  Future<void> create(String title, {bool empty = true}) async {
     final value = title.trim();
     if (value.isEmpty || value.length > 24) {
       throw const FormatException('名称应为1–24个字符');

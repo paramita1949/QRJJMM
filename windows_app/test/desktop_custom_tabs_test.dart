@@ -65,7 +65,7 @@ void main() {
     loaded.dispose();
     c.dispose();
   });
-  test('default template and multiple custom names not enum-bound', () async {
+  test('default blank and multiple custom names not enum-bound', () async {
     final c =
         await DesktopWorkspaceCollection.load(store: MemoryDesktopStore());
     await c.create('当天订单');
@@ -74,7 +74,7 @@ void main() {
     final second = c.active;
     expect(first.id, isNot(second.id));
     expect(first.title, second.title);
-    expect(second.layout.widgets, isNotEmpty);
+    expect(second.layout.widgets, isEmpty);
     expect(await c.close(first.id), true);
     expect(c.active.id, second.id);
     c.dispose();
@@ -122,10 +122,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, '创建'));
     await t.pumpAndSettle();
-    expect(find.text('请填写标签名称'), findsOneWidget);
+    expect(find.text('请填写名称'), findsOneWidget);
     await t.enterText(
         find.byKey(const ValueKey('desktop-workspace-name')), '仓库盘点');
-    await t.tap(find.byType(CheckboxListTile));
+    expect(find.byType(CheckboxListTile), findsNothing);
     await t.pumpAndSettle();
     store.failWrite = true;
     await t.tap(find.widgetWithText(FilledButton, '创建'));
