@@ -1,5 +1,5 @@
 name: JIEMEI Windows CI
-run-name: 'WINDOWS V4.14.2 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
+run-name: 'WINDOWS V4.14.3 编译 · ${{ github.event_name == ''push'' && github.event.head_commit.message || ''手动运行'' }}'
 
 on:
   push:
@@ -97,7 +97,7 @@ jobs:
           test/desktop_label_footer_test.dart test/desktop_monthly_sticky_test.dart
           test/desktop_order_polish_test.dart test/desktop_order_labels_test.dart
           test/desktop_label_driver_test.dart test/desktop_label_template_test.dart
-          test/desktop_monthly_report_test.dart test/desktop_monthly_inventory_quiet_test.dart test/desktop_inventory_mini_date_test.dart test/desktop_order_line_quiet_hover_test.dart test/desktop_inventory_history_test.dart test/desktop_order_monthly_compact_test.dart
+          test/desktop_monthly_report_test.dart test/desktop_monthly_inventory_quiet_test.dart test/desktop_inventory_mini_date_test.dart test/desktop_daily_default_single_test.dart test/desktop_order_line_quiet_hover_test.dart test/desktop_inventory_history_test.dart test/desktop_order_monthly_compact_test.dart
           test/desktop_monthly_alignment_test.dart test/desktop_requested_optimization_test.dart
           test/desktop_monthly_smooth_scroll_test.dart
           test/desktop_monthly_persistence_test.dart test/desktop_workspaces_test.dart

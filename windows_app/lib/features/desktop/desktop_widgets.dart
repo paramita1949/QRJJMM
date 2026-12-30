@@ -100,8 +100,7 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
     super.initState();
     final day = desktopDay(DateTime.now());
     _overviewRange = widget.taskContext?.overviewDateRange ??
-        DateTimeRange(
-            start: DateTime(day.year, day.month, day.day - 6), end: day);
+        DateTimeRange(start: day, end: day);
     _reloadOverview();
     _watchOverview();
   }
@@ -132,15 +131,19 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  DesktopDateControl(
-                      allowAll: false,
-                      value: _range,
-                      label: '统计日期',
-                      onChanged: (r) => setState(() {
-                            _overviewRange = r;
-                            widget.taskContext?.overviewDateRange = r;
-                            _reloadOverview();
-                          })),
+                  // A saved date card is already the canvas date entry. Keep
+                  // its layout, rather than adding a second toolbar control.
+                  if (!widget.workspace.widgets.any(
+                      (c) => c.type == 'date-range' || c.type == 'time-tools'))
+                    DesktopDateControl(
+                        allowAll: false,
+                        value: _range,
+                        label: '统计日期',
+                        onChanged: (r) => setState(() {
+                              _overviewRange = r;
+                              widget.taskContext?.overviewDateRange = r;
+                              _reloadOverview();
+                            })),
                   TextButton.icon(
                       onPressed: widget.onNewOrder,
                       icon: const Icon(Icons.add),
