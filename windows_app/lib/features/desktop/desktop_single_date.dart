@@ -13,6 +13,7 @@ class DesktopSingleDateControl extends StatelessWidget {
       this.label = '运单日期',
       this.showLabel = false,
       this.fullWidth = false,
+      this.anchorBuilder,
       this.lastDate,
       this.buttonKey = const ValueKey('new-order-date'),
       this.enabled = true});
@@ -23,9 +24,12 @@ class DesktopSingleDateControl extends StatelessWidget {
   final Key buttonKey;
   final DateTime? lastDate;
   final bool enabled;
+  final Widget Function(BuildContext context, VoidCallback? onPressed)?
+      anchorBuilder;
   @override
   Widget build(BuildContext context) {
     final controller = MenuController();
+    final anchorKey = GlobalKey();
     final colors = Theme.of(context).colorScheme;
     final size = MediaQuery.sizeOf(context);
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -50,76 +54,100 @@ class DesktopSingleDateControl extends StatelessWidget {
               side: WidgetStatePropertyAll(
                   BorderSide(color: colors.outlineVariant))),
           menuChildren: [
-            SizedBox(
-                key: const ValueKey('desktop-single-date-popup'),
-                width: width,
-                child: PrimaryScrollController.none(
-                    child: Localizations.override(
-                        context: context,
-                        locale: const Locale('zh', 'CN'),
-                        delegates: GlobalMaterialLocalizations.delegates,
-                        child: Focus(
-                            autofocus: true,
-                            onKeyEvent: (_, event) {
-                              if (event is KeyDownEvent &&
-                                  event.logicalKey ==
-                                      LogicalKeyboardKey.escape) {
-                                controller.close();
-                                return KeyEventResult.handled;
-                              }
-                              return KeyEventResult.ignored;
-                            },
-                            child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  CalendarDatePicker(
-                                      key: ValueKey(value),
-                                      initialDate: value == null
-                                          ? today
-                                          : desktopDay(value!),
-                                      firstDate: DateTime(1900),
-                                      lastDate:
-                                          lastDate ?? DateTime(2200, 12, 31),
-                                      onDateChanged: (date) {
-                                        controller.close();
-                                        onChanged(desktopDay(date));
-                                      }),
-                                  Align(
-                                      alignment: Alignment.centerRight,
-                                      child: Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                              8, 0, 8, 6),
-                                          child: TextButton(
-                                              onPressed: () {
-                                                controller.close();
-                                                onChanged(today);
-                                              },
-                                              child: const Text('今天')))),
-                                ])))))
+            Builder(builder: (context) {
+              final anchor = anchorKey.currentContext?.findRenderObject();
+              final bottom = anchor is RenderBox && anchor.hasSize
+                  ? anchor.localToGlobal(Offset(0, anchor.size.height)).dy
+                  : 0.0;
+              final available = anchorBuilder == null
+                  ? double.infinity
+                  : math.max(120.0, size.height - bottom - 18);
+              return SizedBox(
+                  key: const ValueKey('desktop-single-date-popup'),
+                  width: width,
+                  child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: available),
+                      child: SingleChildScrollView(
+                          primary: false,
+                          child: PrimaryScrollController.none(
+                              child: Localizations.override(
+                                  context: context,
+                                  locale: const Locale('zh', 'CN'),
+                                  delegates:
+                                      GlobalMaterialLocalizations.delegates,
+                                  child: Focus(
+                                      autofocus: true,
+                                      onKeyEvent: (_, event) {
+                                        if (event is KeyDownEvent &&
+                                            event.logicalKey ==
+                                                LogicalKeyboardKey.escape) {
+                                          controller.close();
+                                          return KeyEventResult.handled;
+                                        }
+                                        return KeyEventResult.ignored;
+                                      },
+                                      child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            CalendarDatePicker(
+                                                key: ValueKey(value),
+                                                initialDate: value == null
+                                                    ? today
+                                                    : desktopDay(value!),
+                                                firstDate: DateTime(1900),
+                                                lastDate: lastDate ??
+                                                    DateTime(2200, 12, 31),
+                                                onDateChanged: (date) {
+                                                  controller.close();
+                                                  onChanged(desktopDay(date));
+                                                }),
+                                            Align(
+                                                alignment:
+                                                    Alignment.centerRight,
+                                                child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .fromLTRB(8, 0, 8, 6),
+                                                    child: TextButton(
+                                                        onPressed: () {
+                                                          controller.close();
+                                                          onChanged(today);
+                                                        },
+                                                        child:
+                                                            const Text('今天')))),
+                                          ])))))));
+            })
           ],
-          builder: (context, menu, child) => SizedBox(
-              width: fullWidth ? double.infinity : null,
-              child: Tooltip(
-                  message: '$label：$text',
-                  child: OutlinedButton.icon(
-                    key: buttonKey,
-                    onPressed: enabled
-                        ? () {
-                            if (menu.isOpen) {
-                              menu.close();
-                            } else {
-                              menu.open();
-                            }
-                          }
-                        : null,
-                    style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8))),
-                    icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                    label: Text(showLabel ? '$label：$text' : text, maxLines: 1),
-                  ))),
+          builder: (context, menu, child) {
+            void toggle() {
+              if (menu.isOpen) {
+                menu.close();
+              } else {
+                menu.open();
+              }
+            }
+
+            if (anchorBuilder != null) {
+              return KeyedSubtree(
+                  key: anchorKey,
+                  child: anchorBuilder!(context, enabled ? toggle : null));
+            }
+            return SizedBox(
+                width: fullWidth ? double.infinity : null,
+                child: Tooltip(
+                    message: '$label：$text',
+                    child: OutlinedButton.icon(
+                      key: buttonKey,
+                      onPressed: enabled ? toggle : null,
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8))),
+                      icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                      label:
+                          Text(showLabel ? '$label：$text' : text, maxLines: 1),
+                    )));
+          },
         )));
   }
 }

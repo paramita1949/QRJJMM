@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:qrscan_windows/data/app_database.dart';
 import 'package:qrscan_windows/data/daos/order_dao.dart';
 import 'desktop_dates.dart';
+import 'desktop_single_date.dart';
 import 'desktop_workspaces.dart';
 import 'desktop_scanner_manager.dart';
 
@@ -172,11 +173,24 @@ class _DesktopOrderHeaderEditorState extends State<DesktopOrderHeaderEditor> {
                 controller: _merchant,
                 decoration: const InputDecoration(labelText: '商家')),
             const SizedBox(height: 12),
-            TextField(
-                key: const ValueKey('desktop-header-date'),
-                controller: _date,
-                decoration:
-                    const InputDecoration(labelText: '运单日期 YYYY-MM-DD')),
+            DesktopSingleDateControl(
+                value: parseDesktopDate(_date.text),
+                enabled: !_saving,
+                onChanged: (date) =>
+                    setState(() => _date.text = desktopDate(date)),
+                anchorBuilder: (context, open) => TextField(
+                    key: const ValueKey('desktop-header-date'),
+                    controller: _date,
+                    enabled: !_saving,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                        labelText: '运单日期 YYYY-MM-DD',
+                        suffixIcon: IconButton(
+                            key: const ValueKey('desktop-header-date-picker'),
+                            tooltip: '选择运单日期',
+                            onPressed: open,
+                            icon: const Icon(Icons.calendar_today_outlined,
+                                size: 18))))),
             const SizedBox(height: 12),
             TextField(
                 key: const ValueKey('desktop-header-note'),
