@@ -355,7 +355,7 @@ class _DesktopBaseEditorState extends State<DesktopBaseEditor> {
             padding: const EdgeInsets.all(12),
             child: Row(children: [
               Expanded(
-                  child: Text(widget.entry == null ? '新增成品资料' : '编辑批号资料',
+                  child: Text(widget.entry == null ? '新增入库资料' : '编辑批号资料',
                       style: Theme.of(context).textTheme.titleMedium)),
               if (widget.entry != null)
                 IconButton(

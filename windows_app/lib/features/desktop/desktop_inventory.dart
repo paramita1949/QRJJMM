@@ -1,3 +1,4 @@
+import 'desktop_select.dart';
 import 'package:qrscan_windows/shared/utils/board_calculator.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -293,7 +294,7 @@ class _DesktopInventoryState extends State<DesktopInventory> {
           columnWidths: columns
               .map((c) => _columnWidths[c] ?? _fittedWidths[c] ?? c.width)
               .toList());
-      final name = '成品库存-${desktopDate(DateTime.now())}.xlsx';
+      final name = '库存明细-${desktopDate(DateTime.now())}.xlsx';
       if (widget.onExport != null) {
         await widget.onExport!(bytes, name);
       } else {
@@ -1225,7 +1226,6 @@ class _DesktopInventoryState extends State<DesktopInventory> {
   Widget build(BuildContext context) => FutureBuilder<List<InventoryDetailRow>>(
       future: _rows,
       builder: (context, s) {
-        final colors = Theme.of(context).colorScheme;
         final all = s.data ?? <InventoryDetailRow>[];
         final baseRows = all
             .where(
@@ -1315,7 +1315,7 @@ class _DesktopInventoryState extends State<DesktopInventory> {
                           child: Padding(
                               padding: const EdgeInsets.all(8),
                               child: LayoutBuilder(builder: (context, bounds) {
-                                const title = Text('成品库存',
+                                const title = Text('库存明细',
                                     style: TextStyle(
                                         fontSize: 24,
                                         fontWeight: FontWeight.w700));
@@ -1339,24 +1339,7 @@ class _DesktopInventoryState extends State<DesktopInventory> {
                                     key: const ValueKey(
                                         'desktop-inventory-stock-filter'),
                                     showSelectedIcon: false,
-                                    style: ButtonStyle(
-                                        visualDensity: VisualDensity.compact,
-                                        side: WidgetStateProperty.resolveWith(
-                                            (states) => BorderSide(
-                                                color: states.contains(WidgetState.focused)
-                                                    ? colors.primary
-                                                    : colors.outlineVariant)),
-                                        backgroundColor: WidgetStateProperty.resolveWith((states) =>
-                                            states.contains(WidgetState.selected)
-                                                ? colors.primary
-                                                : colors.surfaceContainerLow),
-                                        foregroundColor: WidgetStateProperty.resolveWith((states) =>
-                                            states.contains(WidgetState.selected)
-                                                ? colors.onPrimary
-                                                : colors.onSurface),
-                                        textStyle: WidgetStatePropertyAll(Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
-                                        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12, vertical: 7)),
-                                        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)))),
+                                    style: desktopFilterButtonStyle(context),
                                     segments: [
                                       for (final f in [
                                         '全部',

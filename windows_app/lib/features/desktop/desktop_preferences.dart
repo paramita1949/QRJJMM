@@ -282,7 +282,7 @@ const desktopWidgetTitles = {
   'calendar': '出库日历',
   'delivery': '交货计划',
   'qr': 'QR 箱码',
-  'base': '成品编码',
+  'base': '入库详情',
   'transfer': '备份传输',
   'ai': 'AI 设置',
   'time-tools': '时间筛选',

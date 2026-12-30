@@ -52,7 +52,7 @@ void main() {
         types, containsAll(['inventory', 'pending-orders', 'picked-orders']));
     expect(types, isNot(contains('summary')));
     expect(desktopWidgetTitles['inventory'], '实时库存');
-    expect(desktopWidgetTitles['base'], '成品编码');
+    expect(desktopWidgetTitles['base'], '入库详情');
   });
 
   testWidgets('order preview shows multiple matching orders', (tester) async {

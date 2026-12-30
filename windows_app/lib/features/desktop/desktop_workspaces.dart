@@ -32,6 +32,9 @@ class DesktopTaskContext {
   int? baseProductId, baseBatchId;
   double? baseEditorWidth;
   String baseQuery = '';
+  // View-only archive: zero physical stock stays in the database.
+  String baseStockFilter = '有库存';
+  int? baseReceivedYear; // null = all, 0 = missing actual receipt date.
   bool calendarHistory = false;
   int? deliveryRecordId;
   String deliveryQuery = '';

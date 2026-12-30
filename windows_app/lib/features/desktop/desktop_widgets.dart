@@ -476,11 +476,11 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
             child: Wrap(spacing: 8, runSpacing: 8, children: [
               for (final entry in const {
                 'orders': '订单信息',
-                'inventory': '成品库存',
+                'inventory': '库存明细',
                 'calendar': '出库日历',
                 'delivery': '交货计划',
                 'qr': 'QR 箱码',
-                'base': '成品编码',
+                'base': '入库详情',
                 'transfer': '备份与传输'
               }.entries)
                 OutlinedButton(

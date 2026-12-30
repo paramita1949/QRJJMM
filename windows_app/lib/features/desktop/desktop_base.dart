@@ -36,6 +36,9 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
   String _search = '';
   String? _ledgerSort;
   bool _ledgerAscending = true;
+  String get _stockFilter => widget.task.baseStockFilter;
+  int? get _receivedYear => widget.task.baseReceivedYear;
+  List<int> _receiptYears = [];
   static const _defaultEditorWidth = 440.0;
   static const _layoutKey = 'base_editor_layout';
   final _ledgerHorizontal = ScrollController();
@@ -355,12 +358,24 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
+                    alignment: WrapAlignment.start,
                     spacing: 8,
                     runSpacing: 2,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text('批号台账 · ${rows.length} 条'),
+                      SegmentedButton<String>(
+                          key: const ValueKey('base-stock-filter'),
+                          showSelectedIcon: false,
+                          style: desktopFilterButtonStyle(context),
+                          segments: const [
+                            ButtonSegment(value: '全部', label: Text('全部')),
+                            ButtonSegment(value: '有库存', label: Text('有库存')),
+                            ButtonSegment(value: '零库存', label: Text('零库存')),
+                          ],
+                          selected: {_stockFilter},
+                          onSelectionChanged: (v) => setState(
+                              () => widget.task.baseStockFilter = v.first)),
                       Wrap(
                           spacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
@@ -389,6 +404,27 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                                   icon: const Icon(Icons.delete_outline)),
                           ]),
                     ])),
+            Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: SegmentedButton<int>(
+                        key: const ValueKey('base-year-filter'),
+                        showSelectedIcon: false,
+                        style: desktopFilterButtonStyle(context),
+                        segments: [
+                          const ButtonSegment(value: -1, label: Text('全部年份')),
+                          for (final year in _receiptYears)
+                            ButtonSegment(value: year, label: Text('$year年')),
+                          const ButtonSegment(
+                              value: 0,
+                              label: Tooltip(
+                                  message: '未标记入库时间', child: Text('未标记'))),
+                        ],
+                        selected: {_receivedYear ?? -1},
+                        onSelectionChanged: (v) => setState(() =>
+                            widget.task.baseReceivedYear =
+                                v.first == -1 ? null : v.first)))),
             Expanded(child: _ledgerTable(_orderedLedger(rows))),
             if (selected != null)
               Padding(
@@ -644,10 +680,23 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
           return Center(
               child: TextButton(
                   onPressed: () => setState(_load),
-                  child: const Text('成品资料读取失败，重试')));
+                  child: const Text('入库详情读取失败，重试')));
         }
         if (!s.hasData) return const Center(child: CircularProgressIndicator());
         final (products, all) = s.data!;
+        _receiptYears = all
+            .map((r) => r.batch.receivedAt?.year)
+            .whereType<int>()
+            .toSet()
+            .toList()
+          ..sort((a, b) => b.compareTo(a));
+        // Keep a chosen year visible if a live stock/receipt edit empties it.
+        if (_receivedYear != null &&
+            _receivedYear! > 0 &&
+            !_receiptYears.contains(_receivedYear)) {
+          _receiptYears.add(_receivedYear!);
+          _receiptYears.sort((a, b) => b.compareTo(a));
+        }
         final selected = all.where((r) => r.batch.id == _batch).firstOrNull;
         final product = products.where((p) => p.id == _product).firstOrNull ??
             selected?.product;
@@ -662,6 +711,16 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                   r.batch.location ?? '',
                   r.batch.remark ?? ''
                 ].join(' ').contains(_search))
+            .where((r) =>
+                _stockFilter == '全部' ||
+                (_stockFilter == '有库存'
+                    ? r.currentBoxes > 0
+                    : r.currentBoxes == 0))
+            .where((r) =>
+                _receivedYear == null ||
+                (_receivedYear == 0
+                    ? r.batch.receivedAt == null
+                    : r.batch.receivedAt?.year == _receivedYear))
             .toList();
         final catalog = products
             .where((p) => [p.code, p.name].join(' ').contains(_search))
@@ -695,7 +754,7 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .primary)),
-                                  Text('成品资料',
+                                  Text('入库详情',
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleLarge),
@@ -726,7 +785,7 @@ class _DesktopBaseWorkspaceState extends State<DesktopBaseWorkspace> {
                               .toString(),
                           '含占用和冻结'),
                       _metric(
-                          context, '批号数量', rows.length.toString(), '当前产品与搜索范围'),
+                          context, '批号数量', rows.length.toString(), '当前产品与筛选范围'),
                       _metric(
                           context,
                           '冻结箱数',

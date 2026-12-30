@@ -1,5 +1,33 @@
 import 'package:flutter/material.dart';
 
+/// Shared compact segment style for inventory and receipt-ledger filters.
+ButtonStyle desktopFilterButtonStyle(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  return ButtonStyle(
+    visualDensity: VisualDensity.compact,
+    side: WidgetStateProperty.resolveWith((states) => BorderSide(
+        color: states.contains(WidgetState.focused)
+            ? colors.primary
+            : colors.outlineVariant)),
+    backgroundColor: WidgetStateProperty.resolveWith((states) =>
+        states.contains(WidgetState.selected)
+            ? colors.primary
+            : colors.surfaceContainerLow),
+    foregroundColor: WidgetStateProperty.resolveWith((states) =>
+        states.contains(WidgetState.selected)
+            ? colors.onPrimary
+            : colors.onSurface),
+    textStyle: WidgetStatePropertyAll(Theme.of(context)
+        .textTheme
+        .labelLarge!
+        .copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
+    padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 12, vertical: 7)),
+    shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
+  );
+}
+
 class DesktopSelect<T> extends StatelessWidget {
   const DesktopSelect(
       {super.key,
