@@ -198,11 +198,17 @@ void main() {
     await t.enterText(
         find.descendant(of: merchant, matching: find.byType(TextField)),
         '历史商家');
-    await t.tap(find.byKey(const ValueKey('new-order-batch')));
+    final productInput = find.descendant(
+        of: find.byKey(const ValueKey('new-order-product')),
+        matching: find.byType(TextField));
+    await t.ensureVisible(productInput);
+    await t.enterText(productInput, 'P001');
     await t.pumpAndSettle();
-    await t.tap(find.textContaining('P001 · B001').last);
+    await t.tap(find.text('P001 · 产品一').last);
     await t.pumpAndSettle();
-    await t.enterText(find.byKey(const ValueKey('new-order-pieces')), '120');
+    await t.tap(find.byKey(ValueKey('new-order-batch-row-$b')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('new-order-boxes')), '10');
     final keep = find.byKey(const ValueKey('new-order-continue'));
     await t.ensureVisible(keep);
     await t.tap(keep);
@@ -221,21 +227,20 @@ void main() {
         'NEW-001');
     expect(
         t
-            .widget<TextField>(find.byKey(const ValueKey('new-order-pieces')))
+            .widget<TextField>(find.byKey(const ValueKey('new-order-boxes')))
             .controller!
             .text,
         '');
-    await t.tap(find.byKey(const ValueKey('new-order-batch')));
+    await t.ensureVisible(find.byKey(ValueKey('new-order-batch-row-$b')));
+    await t.tap(find.byKey(ValueKey('new-order-batch-row-$b')));
     await t.pumpAndSettle();
-    await t.tap(find.textContaining('P001 · B001').last);
-    await t.pumpAndSettle();
-    await t.enterText(find.byKey(const ValueKey('new-order-pieces')), '12000');
+    await t.enterText(find.byKey(const ValueKey('new-order-boxes')), '1000');
     await t.ensureVisible(keep);
     await t.tap(keep);
     await t.pumpAndSettle();
     expect((await db.select(db.orderItems).get()).single.boxes, 10);
     expect(find.textContaining('库存不足'), findsWidgets);
-    await t.enterText(find.byKey(const ValueKey('new-order-pieces')), '60');
+    await t.enterText(find.byKey(const ValueKey('new-order-boxes')), '5');
     final next = find.byKey(const ValueKey('new-order-save'));
     await t.ensureVisible(next);
     await t.tap(next);

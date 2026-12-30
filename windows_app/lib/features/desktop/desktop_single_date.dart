@@ -1,0 +1,110 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'desktop_dates.dart';
+
+/// A single date anchored below its field, not a range or modal dialog.
+class DesktopSingleDateControl extends StatelessWidget {
+  const DesktopSingleDateControl(
+      {super.key,
+      required this.value,
+      required this.onChanged,
+      this.enabled = true});
+  final DateTime value;
+  final ValueChanged<DateTime> onChanged;
+  final bool enabled;
+  @override
+  Widget build(BuildContext context) {
+    final controller = MenuController();
+    final colors = Theme.of(context).colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final width = math.min(size.width - 24, 320.0 * math.min(scale, 1.15));
+    final today = desktopDay(DateTime.now());
+    return Align(
+        alignment: Alignment.centerLeft,
+        child: PrimaryScrollController.none(
+            child: MenuAnchor(
+          controller: controller,
+          alignmentOffset: const Offset(0, 6),
+          style: MenuStyle(
+              alignment: Alignment.bottomLeft,
+              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+              backgroundColor: WidgetStatePropertyAll(colors.surface),
+              elevation: const WidgetStatePropertyAll(2),
+              shadowColor:
+                  WidgetStatePropertyAll(colors.shadow.withValues(alpha: 0.15)),
+              shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8))),
+              side: WidgetStatePropertyAll(
+                  BorderSide(color: colors.outlineVariant))),
+          menuChildren: [
+            SizedBox(
+                key: const ValueKey('desktop-single-date-popup'),
+                width: width,
+                child: PrimaryScrollController.none(
+                    child: Localizations.override(
+                        context: context,
+                        locale: const Locale('zh', 'CN'),
+                        delegates: GlobalMaterialLocalizations.delegates,
+                        child: Focus(
+                            autofocus: true,
+                            onKeyEvent: (_, event) {
+                              if (event is KeyDownEvent &&
+                                  event.logicalKey ==
+                                      LogicalKeyboardKey.escape) {
+                                controller.close();
+                                return KeyEventResult.handled;
+                              }
+                              return KeyEventResult.ignored;
+                            },
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CalendarDatePicker(
+                                      key: ValueKey(value),
+                                      initialDate: desktopDay(value),
+                                      firstDate: DateTime(1900),
+                                      lastDate: DateTime(2200, 12, 31),
+                                      onDateChanged: (date) {
+                                        controller.close();
+                                        onChanged(desktopDay(date));
+                                      }),
+                                  Align(
+                                      alignment: Alignment.centerRight,
+                                      child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                              8, 0, 8, 6),
+                                          child: TextButton(
+                                              onPressed: () {
+                                                controller.close();
+                                                onChanged(today);
+                                              },
+                                              child: const Text('今天')))),
+                                ])))))
+          ],
+          builder: (context, menu, child) => Tooltip(
+              message: '运单日期：${desktopDate(value)}',
+              child: OutlinedButton.icon(
+                key: const ValueKey('new-order-date'),
+                onPressed: enabled
+                    ? () {
+                        if (menu.isOpen) {
+                          menu.close();
+                        } else {
+                          menu.open();
+                        }
+                      }
+                    : null,
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8))),
+                icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                label: Text(desktopDate(value), maxLines: 1),
+              )),
+        )));
+  }
+}

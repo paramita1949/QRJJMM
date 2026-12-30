@@ -1,5 +1,4 @@
 import 'package:qrscan_windows/shared/utils/board_calculator.dart';
-import 'package:qrscan_windows/shared/widgets/batch_identity.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +17,8 @@ import 'package:qrscan_windows/features/orders/ocr/windows_clipboard_image.dart'
 import 'package:qrscan_windows/shared/camera/ai_document_image_picker.dart';
 import 'package:qrscan_windows/shared/camera/ai_ocr_image_preparer.dart';
 import 'desktop_dates.dart';
+import 'desktop_single_date.dart';
+import 'desktop_new_order_items.dart';
 import 'desktop_feedback.dart';
 import 'desktop_workspaces.dart';
 import 'package:qrscan_windows/data/daos/stock_dao.dart';
@@ -73,9 +74,11 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
   _OrderModel? _selectedModel;
   bool get _imageBusy => _saving || _recognizing || _readingImage;
   List<String> _history = [];
-  final _pieces = TextEditingController(),
+  final _boxes = TextEditingController(),
       _productSearch = TextEditingController();
-  int? _orderId, _chosenBatch;
+  int? _orderId, _chosenProduct, _chosenBatch;
+  String? _legacyPieces;
+  List<Product> _products = [];
   List<InventoryDetailRow> _candidates = [];
   List<OrderDetailLine> _savedLines = [];
   String? _savedMessage;
@@ -103,12 +106,16 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
       _date = d['date'] as DateTime? ?? _date;
       _orderId = d['orderId'] as int?;
       _chosenBatch = d['batch'] as int?;
-      _pieces.text = d['pieces'] as String? ?? '';
+      _chosenProduct = d['product'] as int?;
+      _boxes.text = d['boxes'] as String? ?? '';
+      _legacyPieces = d['legacyPieces'] as String? ??
+          (d.containsKey('boxes') ? null : d['pieces'] as String?);
       _productSearch.text = d['search'] as String? ?? '';
     }
-    for (final c in [_number, _merchant, _note, _pieces, _productSearch]) {
+    for (final c in [_number, _merchant, _note, _boxes]) {
       c.addListener(_remember);
     }
+    _productSearch.addListener(_productTextEdited);
     _loadProducts();
     OrderDao(widget.database).recentMerchantNames().then((v) {
       if (mounted) setState(() => _history = v);
@@ -124,17 +131,44 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
       'date': _date,
       'orderId': _orderId,
       'batch': _chosenBatch,
-      'pieces': _pieces.text,
+      'product': _chosenProduct,
+      'boxes': _boxes.text,
+      if (_legacyPieces != null) 'legacyPieces': _legacyPieces,
       'search': _productSearch.text
     };
+  }
+
+  void _productTextEdited() {
+    final product = _products.where((p) => p.id == _chosenProduct).firstOrNull;
+    if (product != null &&
+        _productSearch.text != '${product.code} · ${product.name}') {
+      setState(() {
+        _chosenProduct = null;
+        _chosenBatch = null;
+      });
+    }
+    _remember();
+  }
+
+  void _chooseProduct(int? id) {
+    setState(() {
+      if (_chosenProduct != id) {
+        _chosenBatch = null;
+        _boxes.clear();
+      }
+      _chosenProduct = id;
+      _legacyPieces = null;
+      _remember();
+    });
   }
 
   @override
   void dispose() {
     _ticket++;
-    for (final c in [_number, _merchant, _note, _pieces, _productSearch]) {
+    for (final c in [_number, _merchant, _note, _boxes]) {
       c.dispose();
     }
+    _productSearch.dispose();
     _numberFocus.dispose();
     _merchantFocus.dispose();
     super.dispose();
@@ -144,7 +178,8 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
     try {
       final rows = <InventoryDetailRow>[];
       final products = ProductDao(widget.database);
-      for (final product in await products.allProducts()) {
+      final allProducts = await products.allProducts();
+      for (final product in allProducts) {
         for (final b in await products.availableBatchesForProduct(product.id,
             excludeOrderId: _orderId)) {
           rows.add(InventoryDetailRow(
@@ -160,8 +195,29 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
           : (await OrderDao(widget.database).orderDetail(_orderId!)).lines;
       if (mounted && widget.task.databaseGeneration == _generation) {
         setState(() {
+          _products = allProducts;
           _candidates = rows;
           _savedLines = lines;
+          final chosen =
+              rows.where((r) => r.batch.id == _chosenBatch).firstOrNull;
+          if (_chosenProduct == null && chosen != null) {
+            _chosenProduct = chosen.product.id;
+            _productSearch.text =
+                '${chosen.product.code} · ${chosen.product.name}';
+          }
+          if (_legacyPieces != null && chosen != null) {
+            final old =
+                lines.where((l) => l.batch.id == chosen.batch.id).firstOrNull;
+            final unit = old?.item.piecesPerBox ?? chosen.product.piecesPerBox;
+            final input = int.tryParse(_legacyPieces!);
+            if (input != null && input > 0 && unit > 0 && input % unit == 0) {
+              _boxes.text = (input ~/ unit).toString();
+              _legacyPieces = null;
+            } else {
+              _error = '原草稿件数不能换算为整箱，请重新填写箱数';
+            }
+          }
+          if (widget.task.drafts.containsKey('new-order')) _remember();
         });
       }
     } catch (_) {
@@ -185,19 +241,18 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
     }
     final selected =
         _candidates.where((r) => r.batch.id == _chosenBatch).firstOrNull;
-    final pieces = int.tryParse(_pieces.text);
+    final inputBoxes = int.tryParse(_boxes.text);
     if (selected == null &&
-        (_savedLines.isEmpty || !nextOrder || _pieces.text.trim().isNotEmpty)) {
-      setState(() => _error = '请选择产品批号并填写件数');
+        (_savedLines.isEmpty || !nextOrder || _boxes.text.trim().isNotEmpty)) {
+      setState(() => _error = '请选择产品码、批号并填写箱数');
       return;
     }
     if (selected != null &&
-        (pieces == null ||
-            pieces <= 0 ||
-            pieces > 1000000000 ||
-            selected.product.piecesPerBox <= 0 ||
-            pieces % selected.product.piecesPerBox != 0)) {
-      setState(() => _error = '件数须为每箱件数的正整数倍');
+        (inputBoxes == null ||
+            inputBoxes <= 0 ||
+            inputBoxes > 1000000000 ||
+            selected.product.piecesPerBox <= 0)) {
+      setState(() => _error = '箱数须为正整数，且产品每箱件数须已设置');
       return;
     }
     setState(() {
@@ -223,8 +278,8 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
               .where((l) => l.batch.id == selected.batch.id)
               .firstOrNull;
           final unit = old?.item.piecesPerBox ?? selected.product.piecesPerBox;
-          if (pieces! % unit != 0) throw StateError('每箱件数已变化');
-          final boxes = (old?.item.boxes ?? 0) + pieces ~/ unit;
+          if (unit <= 0) throw StateError('每箱件数未设置');
+          final boxes = (old?.item.boxes ?? 0) + inputBoxes!;
           final available = await ProductDao(widget.database)
               .availableBatchesForProduct(selected.product.id,
                   excludeOrderId: id);
@@ -255,9 +310,10 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
       setState(() {
         _orderId = nextOrder ? null : id;
         _chosenBatch = null;
-        _pieces.clear();
-        _productSearch.clear();
+        _boxes.clear();
         if (nextOrder) {
+          _chosenProduct = null;
+          _productSearch.clear();
           _imageBytes = null;
           _pickedImage = null;
           _imageError = null;
@@ -575,17 +631,13 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
                           ],
                           onSelected: (_) => _remember())),
                   const SizedBox(height: 16),
-                  AbsorbPointer(
-                      absorbing: _orderId != null || _saving,
-                      child: DesktopDateControl(
-                          value: DateTimeRange(start: _date, end: _date),
-                          label: '运单日期',
-                          onChanged: (r) {
-                            if (r != null) {
-                              setState(() => _date = r.start);
-                              _remember();
-                            }
-                          })),
+                  DesktopSingleDateControl(
+                      value: _date,
+                      enabled: _orderId == null && !_saving,
+                      onChanged: (date) {
+                        setState(() => _date = date);
+                        _remember();
+                      }),
                   const SizedBox(height: 16),
                   TextField(
                       controller: _note,
@@ -614,63 +666,30 @@ class _DesktopNewOrderWorkspaceState extends State<DesktopNewOrderWorkspace> {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Text(
                             '${line.product.code} · ${line.batch.actualBatch} · ${line.batch.dateBatch}    ${BoardCalculator.formatQuantity(boxes: line.item.boxes, boxesPerBoard: line.item.boxesPerBoard, boxesPerLayer: line.batch.boxesPerLayer)}')),
-                  TextField(
-                      key: const ValueKey('new-order-product-search'),
-                      controller: _productSearch,
+                  DesktopNewOrderItems(
+                      database: widget.database,
+                      products: _products,
+                      rows: _candidates,
+                      productId: _chosenProduct,
+                      batchId: _chosenBatch,
+                      productController: _productSearch,
+                      boxesController: _boxes,
                       enabled: !_saving,
-                      decoration: const InputDecoration(
-                          labelText: '搜索产品码、品名、批号、日期',
-                          prefixIcon: Icon(Icons.search)),
-                      onChanged: (_) => setState(() {})),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<int>(
-                      key: const ValueKey('new-order-batch'),
-                      initialValue:
-                          _candidates.any((r) => r.batch.id == _chosenBatch)
-                              ? _chosenBatch
-                              : null,
-                      isExpanded: true,
-                      menuMaxHeight: 300,
-                      decoration:
-                          const InputDecoration(labelText: '产品 / 批号 / 日期'),
-                      items: [
-                        for (final row in _candidates.where((r) =>
-                            r.batch.id == _chosenBatch ||
-                            '${r.product.code} ${r.product.name} ${r.batch.actualBatch} ${r.batch.dateBatch}'
-                                .contains(_productSearch.text.trim())))
-                          DropdownMenuItem(
-                            value: row.batch.id,
-                            child: BatchCodeText(
-                                database: widget.database,
-                                productCode: row.product.code,
-                                dateBatch: row.batch.dateBatch,
-                                batch: row.batch.actualBatch,
-                                prefix: '${row.product.code} · ',
-                                suffix: ' · ${row.batch.dateBatch}'),
-                          )
-                      ],
-                      onChanged: _saving
-                          ? null
-                          : (id) => setState(() {
-                                _chosenBatch = id;
-                                _remember();
-                              })),
-                  const SizedBox(height: 12),
-                  TextField(
-                      key: const ValueKey('new-order-pieces'),
-                      controller: _pieces,
-                      enabled: !_saving,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: '件数'),
-                      onChanged: (_) => setState(() {})),
-                  if (_candidates
-                          .where((r) => r.batch.id == _chosenBatch)
-                          .firstOrNull
-                      case final row?)
-                    Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
-                            '${row.product.name} · 每箱 ${row.product.piecesPerBox} 件 · 拣货准备：${BoardCalculator.formatQuantity(boxes: (int.tryParse(_pieces.text) ?? 0) ~/ row.product.piecesPerBox, boxesPerBoard: row.batch.boxesPerBoard, boxesPerLayer: row.batch.boxesPerLayer)}')),
+                      currentOrderBoxes:
+                          _savedLines.fold<Map<int, int>>({}, (map, line) {
+                        map.update(line.batch.id, (n) => n + line.item.boxes,
+                            ifAbsent: () => line.item.boxes);
+                        return map;
+                      }),
+                      onProduct: _chooseProduct,
+                      onBatch: (id) => setState(() {
+                            _chosenBatch = id;
+                            _remember();
+                          }),
+                      onBoxes: () => setState(() {
+                            _legacyPieces = null;
+                            _remember();
+                          })),
                   const SizedBox(height: 16),
                   Wrap(
                       spacing: 12,

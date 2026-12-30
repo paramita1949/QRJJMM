@@ -175,11 +175,17 @@ void main() {
             .controller!
             .text,
         'WIN-NEW');
-    await t.tap(find.byKey(const ValueKey('new-order-batch')));
+    final productInput = find.descendant(
+        of: find.byKey(const ValueKey('new-order-product')),
+        matching: find.byType(TextField));
+    await t.ensureVisible(productInput);
+    await t.enterText(productInput, 'P');
     await t.pumpAndSettle();
-    await t.tap(find.textContaining('P · BATCH01').last);
+    await t.tap(find.text('P · 桌面测试品').last);
     await t.pumpAndSettle();
-    await t.enterText(find.byKey(const ValueKey('new-order-pieces')), '120');
+    await t.tap(find.byKey(const ValueKey('new-order-batch-row-1')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('new-order-boxes')), '10');
     await t.ensureVisible(find.byKey(const ValueKey('new-order-save')));
     await t.tap(find.byKey(const ValueKey('new-order-save')));
     await t.pumpAndSettle();
