@@ -86,15 +86,16 @@ class DesktopLineTable extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.center,
         child: child);
-    Widget text(String value, {bool strong = false, String? tooltip}) =>
-        Tooltip(
-            message: tooltip ?? value,
-            child: Text(value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: strong ? FontWeight.w700 : FontWeight.normal)));
+    Widget text(String value, {bool strong = false, String? tooltip}) {
+      final child = Text(value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              fontSize: 16,
+              fontWeight: strong ? FontWeight.w700 : FontWeight.normal));
+      return tooltip == null ? child : Tooltip(message: tooltip, child: child);
+    }
+
     return Semantics(
         container: true,
         label: '商品明细表格',
@@ -169,23 +170,19 @@ class DesktopLineTable extends StatelessWidget {
                                                               l.product.name)),
                                                   rowCell(
                                                       2,
-                                                      Tooltip(
-                                                          message: l.batch
+                                                      BatchCodeText(
+                                                          database: database,
+                                                          productCode:
+                                                              l.product.code,
+                                                          dateBatch:
+                                                              l.batch.dateBatch,
+                                                          batch: l.batch
                                                               .actualBatch,
-                                                          child: BatchCodeText(
-                                                              database:
-                                                                  database,
-                                                              productCode: l
-                                                                  .product.code,
-                                                              dateBatch: l.batch
-                                                                  .dateBatch,
-                                                              batch: l.batch
-                                                                  .actualBatch,
-                                                              style: const TextStyle(
-                                                                  fontSize: 16,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w700)))),
+                                                          style: const TextStyle(
+                                                              fontSize: 16,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700))),
                                                   rowCell(3,
                                                       text(l.batch.dateBatch)),
                                                   rowCell(
@@ -212,19 +209,18 @@ class DesktopLineTable extends StatelessWidget {
                                                   rowCell(
                                                       6,
                                                       l.batch.tsRequired
-                                                          ? const Tooltip(
-                                                              message: '需要扫码',
-                                                              child: Text('TS'))
+                                                          ? const Text('TS')
                                                           : const SizedBox
                                                               .shrink()),
                                                   rowCell(
                                                       8,
                                                       IconButton(
-                                                          tooltip: '编辑商品数量',
                                                           icon: const Icon(
                                                               Icons
                                                                   .edit_outlined,
-                                                              size: 18),
+                                                              size: 18,
+                                                              semanticLabel:
+                                                                  '编辑商品数量'),
                                                           onPressed: busy ||
                                                                   detail.order.status ==
                                                                           OrderStatus

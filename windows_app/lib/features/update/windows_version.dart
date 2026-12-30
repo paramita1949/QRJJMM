@@ -1,2 +1,2 @@
 // Keep in sync with windows_app/pubspec.yaml; guarded by version consistency test.
-const windowsVersion = '4.14.0';
+const windowsVersion = '4.14.1';
