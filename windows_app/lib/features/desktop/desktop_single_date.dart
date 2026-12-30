@@ -10,9 +10,18 @@ class DesktopSingleDateControl extends StatelessWidget {
       {super.key,
       required this.value,
       required this.onChanged,
+      this.label = '运单日期',
+      this.showLabel = false,
+      this.fullWidth = false,
+      this.lastDate,
+      this.buttonKey = const ValueKey('new-order-date'),
       this.enabled = true});
-  final DateTime value;
+  final DateTime? value;
   final ValueChanged<DateTime> onChanged;
+  final String label;
+  final bool showLabel, fullWidth;
+  final Key buttonKey;
+  final DateTime? lastDate;
   final bool enabled;
   @override
   Widget build(BuildContext context) {
@@ -22,6 +31,7 @@ class DesktopSingleDateControl extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final width = math.min(size.width - 24, 320.0 * math.min(scale, 1.15));
     final today = desktopDay(DateTime.now());
+    final text = value == null ? '未填写' : desktopDate(value!);
     return Align(
         alignment: Alignment.centerLeft,
         child: PrimaryScrollController.none(
@@ -64,9 +74,12 @@ class DesktopSingleDateControl extends StatelessWidget {
                                 children: [
                                   CalendarDatePicker(
                                       key: ValueKey(value),
-                                      initialDate: desktopDay(value),
+                                      initialDate: value == null
+                                          ? today
+                                          : desktopDay(value!),
                                       firstDate: DateTime(1900),
-                                      lastDate: DateTime(2200, 12, 31),
+                                      lastDate:
+                                          lastDate ?? DateTime(2200, 12, 31),
                                       onDateChanged: (date) {
                                         controller.close();
                                         onChanged(desktopDay(date));
@@ -84,27 +97,29 @@ class DesktopSingleDateControl extends StatelessWidget {
                                               child: const Text('今天')))),
                                 ])))))
           ],
-          builder: (context, menu, child) => Tooltip(
-              message: '运单日期：${desktopDate(value)}',
-              child: OutlinedButton.icon(
-                key: const ValueKey('new-order-date'),
-                onPressed: enabled
-                    ? () {
-                        if (menu.isOpen) {
-                          menu.close();
-                        } else {
-                          menu.open();
-                        }
-                      }
-                    : null,
-                style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8))),
-                icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                label: Text(desktopDate(value), maxLines: 1),
-              )),
+          builder: (context, menu, child) => SizedBox(
+              width: fullWidth ? double.infinity : null,
+              child: Tooltip(
+                  message: '$label：$text',
+                  child: OutlinedButton.icon(
+                    key: buttonKey,
+                    onPressed: enabled
+                        ? () {
+                            if (menu.isOpen) {
+                              menu.close();
+                            } else {
+                              menu.open();
+                            }
+                          }
+                        : null,
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8))),
+                    icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                    label: Text(showLabel ? '$label：$text' : text, maxLines: 1),
+                  ))),
         )));
   }
 }

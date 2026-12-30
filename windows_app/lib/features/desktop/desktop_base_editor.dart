@@ -10,6 +10,7 @@ import 'package:qrscan_windows/features/base_info/base_info_scan_parser.dart';
 import 'desktop_workspaces.dart';
 import 'desktop_order_labels.dart';
 import 'desktop_supplement_labels.dart';
+import 'desktop_single_date.dart';
 
 /// Persistent task draft, not another copy of business data.
 class DesktopBaseEditor extends StatefulWidget {
@@ -389,24 +390,21 @@ class _DesktopBaseEditorState extends State<DesktopBaseEditor> {
                       _pair(_input('code', '产品编号'), _input('name', '产品名称')),
                       _pair(_input('batch', '批号'),
                           _input('dateBatch', '日期批号（编码，不是日期）')),
-                      OutlinedButton(
-                          key: const ValueKey('base-receivedAt'),
-                          onPressed: _saving
-                              ? null
-                              : () async {
-                                  final date = await showDatePicker(
-                                      context: context,
-                                      initialDate:
-                                          _receivedAt ?? DateTime.now(),
-                                      firstDate: DateTime(1900),
-                                      lastDate: DateTime(2100, 12, 31));
-                                  if (date != null && mounted) {
-                                    setState(() => _receivedAt = date);
-                                    _remember();
-                                  }
-                                },
-                          child: Text(
-                              '入库日期：${_receivedAt == null ? '未填写' : _receivedAt!.toIso8601String().substring(0, 10)}')),
+                      DesktopSingleDateControl(
+                          value: _receivedAt,
+                          label: '入库日期',
+                          showLabel: true,
+                          fullWidth: true,
+                          buttonKey: const ValueKey('base-receivedAt'),
+                          lastDate: DateTime(2100, 12, 31),
+                          enabled: !_saving && !_photoBusy,
+                          onChanged: (date) {
+                            if (!mounted || _generation != _startedGeneration) {
+                              return;
+                            }
+                            setState(() => _receivedAt = date);
+                            _remember();
+                          }),
                       const SizedBox(height: 12),
                       if (widget.entry != null)
                         _currentQuantity(widget.entry!)
