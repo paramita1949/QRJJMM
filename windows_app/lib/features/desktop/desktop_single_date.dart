@@ -15,10 +15,14 @@ class DesktopSingleDateControl extends StatelessWidget {
       this.fullWidth = false,
       this.anchorBuilder,
       this.lastDate,
+      this.onCleared,
+      this.emptyText = '未填写',
       this.buttonKey = const ValueKey('new-order-date'),
       this.enabled = true});
   final DateTime? value;
   final ValueChanged<DateTime> onChanged;
+  final VoidCallback? onCleared;
+  final String emptyText;
   final String label;
   final bool showLabel, fullWidth;
   final Key buttonKey;
@@ -35,7 +39,7 @@ class DesktopSingleDateControl extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final width = math.min(size.width - 24, 320.0 * math.min(scale, 1.15));
     final today = desktopDay(DateTime.now());
-    final text = value == null ? '未填写' : desktopDate(value!);
+    final text = value == null ? emptyText : desktopDate(value!);
     return Align(
         alignment: Alignment.centerLeft,
         child: PrimaryScrollController.none(
@@ -107,13 +111,30 @@ class DesktopSingleDateControl extends StatelessWidget {
                                                 child: Padding(
                                                     padding: const EdgeInsets
                                                         .fromLTRB(8, 0, 8, 6),
-                                                    child: TextButton(
-                                                        onPressed: () {
-                                                          controller.close();
-                                                          onChanged(today);
-                                                        },
-                                                        child:
-                                                            const Text('今天')))),
+                                                    child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          if (onCleared != null)
+                                                            TextButton(
+                                                                onPressed: () {
+                                                                  controller
+                                                                      .close();
+                                                                  onCleared!();
+                                                                },
+                                                                child:
+                                                                    const Text(
+                                                                        '全部')),
+                                                          TextButton(
+                                                              onPressed: () {
+                                                                controller
+                                                                    .close();
+                                                                onChanged(
+                                                                    today);
+                                                              },
+                                                              child: const Text(
+                                                                  '今天'))
+                                                        ]))),
                                           ])))))));
             })
           ],

@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:qrscan_windows/data/app_database.dart';
 import 'package:qrscan_windows/data/daos/stock_dao.dart';
 import 'desktop_dates.dart';
+import 'desktop_single_date.dart';
 import 'desktop_workspaces.dart';
 
 /// Compact desktop selection with explicit semantics and no checkmark glyph.
@@ -352,6 +353,15 @@ class _DesktopInventoryState extends State<DesktopInventory> {
   bool get _historical =>
       _range != null &&
       desktopDay(_range!.end).isBefore(desktopDay(DateTime.now()));
+  void _changeDate(DateTime? date) => setState(() {
+        final day = date == null ? null : desktopDay(date);
+        _range = day == null ? null : DateTimeRange(start: day, end: day);
+        _selected = null;
+        _freezeDraft = null;
+        widget.task?.inventorySelectedBatch = null;
+        widget.task?.inventoryRange = _range;
+        _load();
+      });
   void _load() {
     _movementFutures.clear();
     _rows = StockDao(widget.database).inventoryDetailRows(
@@ -1413,21 +1423,21 @@ class _DesktopInventoryState extends State<DesktopInventory> {
                                     tooltip: '刷新库存',
                                     onPressed: () => setState(_load),
                                     icon: const Icon(Icons.refresh));
-                                final dates = DesktopDateControl(
+                                final dates = DesktopSingleDateControl(
                                     key: const ValueKey(
                                         'desktop-inventory-dates'),
-                                    value: _range,
+                                    value: _range?.end,
                                     label: '库存日期',
-                                    onChanged: (r) => setState(() {
-                                          _range = r;
-                                          _selected = null;
-                                          _freezeDraft = null;
-                                          widget.task?.inventorySelectedBatch =
-                                              null;
-                                          widget.task?.inventoryRange = r;
-                                          _load();
-                                        }));
-                                if (bounds.maxWidth >= 1040) {
+                                    showLabel: true,
+                                    emptyText: '全部',
+                                    buttonKey: const ValueKey(
+                                        'desktop-inventory-date-picker'),
+                                    onCleared: () => _changeDate(null),
+                                    onChanged: _changeDate);
+                                final toolbarScale =
+                                    MediaQuery.textScalerOf(context).scale(14) /
+                                        14;
+                                if (bounds.maxWidth >= 1040 * toolbarScale) {
                                   return Row(children: [
                                     title,
                                     const SizedBox(width: 16),
