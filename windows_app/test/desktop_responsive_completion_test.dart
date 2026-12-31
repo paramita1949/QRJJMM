@@ -114,6 +114,8 @@ void main() {
           expect(find.byKey(const ValueKey('location-preview-main')),
               findsOneWidget);
           expect(find.text('历史库存 / 订单流水'), findsOneWidget);
+          expect(find.text('累计出库 10 箱'), findsOneWidget);
+          expect(find.textContaining('累计入库'), findsNothing);
           final day =
               find.byKey(const PageStorageKey('inventory-day-2027-01-02'));
           await t.ensureVisible(day);

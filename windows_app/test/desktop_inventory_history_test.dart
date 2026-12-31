@@ -90,12 +90,21 @@ void main() {
     expect(find.byKey(const PageStorageKey('inventory-day-2026-06-21')),
         findsOneWidget);
     expect(find.text('出库 155 箱 · 入库 20 箱 · 3 笔'), findsOneWidget);
+    final total = find.text('累计出库 165 箱');
+    expect(total, findsOneWidget);
+    expect(find.text('累计入库 20 箱'), findsOneWidget);
+    final heading = t.getRect(find.text('历史库存 / 订单流水'));
+    expect(t.getRect(total).left, closeTo(heading.left, .1));
+    expect(t.getRect(total).top, greaterThanOrEqualTo(heading.bottom));
+    expect(t.getRect(total).bottom,
+        lessThan(t.getRect(find.text('2026-06-22')).top));
     expect(find.text('1730281 · 蒙沙商贸'), findsNothing);
     final day = find.byKey(const PageStorageKey('inventory-day-2026-06-21'));
     await t.ensureVisible(day);
     await t.tap(find.text('2026-06-21'));
     await t.pumpAndSettle();
     expect(find.text('1730281 · 蒙沙商贸'), findsOneWidget);
+    expect(total, findsOneWidget);
     final qty = find.byKey(const ValueKey('inventory-movement-boxes-2'));
     final text = t.widget<Text>(qty);
     expect(text.maxLines, 1);

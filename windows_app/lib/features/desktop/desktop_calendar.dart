@@ -537,6 +537,7 @@ class _DesktopOutboundCalendarState extends State<DesktopOutboundCalendar> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final wide = c.maxWidth >= 1100;
+        final colors = Theme.of(context).colorScheme;
         return Padding(
             padding: const EdgeInsets.all(16),
             child:
@@ -605,6 +606,19 @@ class _DesktopOutboundCalendarState extends State<DesktopOutboundCalendar> {
                                               }))),
                                   FilterChip(
                                       label: const Text('搜索全部历史'),
+                                      showCheckmark: false,
+                                      selectedColor: colors.primary,
+                                      backgroundColor:
+                                          colors.surfaceContainerLow,
+                                      labelStyle: TextStyle(
+                                          color: _history
+                                              ? colors.onPrimary
+                                              : colors.onSurface,
+                                          fontWeight: FontWeight.w600),
+                                      side: BorderSide(
+                                          color: _history
+                                              ? colors.primary
+                                              : colors.outlineVariant),
                                       selected: _history,
                                       onSelected: (v) => setState(() {
                                             _history = v;

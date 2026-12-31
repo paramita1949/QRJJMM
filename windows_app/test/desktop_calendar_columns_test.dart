@@ -228,15 +228,25 @@ void main() {
     await end(t);
   });
   testWidgets('history query selection and scroll survive resize', (t) async {
+    task.calendarDateRange = DateTimeRange(
+        start: DateTime(2026, 12, 22), end: DateTime(2026, 12, 22));
     await mount(t, width: 1024);
     await t.enterText(
         find.byKey(const ValueKey('desktop-calendar-search')), '001707253');
-    await t.tap(find.text('搜索全部历史'));
+    final history = find.text('搜索全部历史');
+    final refresh = find.byTooltip('刷新出库');
+    final before = t.getRect(history);
+    final refreshBefore = t.getRect(refresh);
+    await t.tap(history);
     await t.pumpAndSettle();
+    expect(t.getRect(history), before);
+    expect(t.getRect(refresh), refreshBefore);
+    expect(find.text('全部历史 · 出库 16 箱'), findsOneWidget);
+    await captureDesktopUi(t, 'calendar-history-active');
     await t.tap(find.byKey(ValueKey('desktop-outbound-$order-0')));
     await t.pumpAndSettle();
     expect(task.calendarSelectedOrderId, order);
-    for (final width in [1366.0, 800.0, 1920.0, 1024.0]) {
+    for (final width in [1366.0, 800.0, 1920.0, 1100.0, 1099.0, 1024.0]) {
       t.view.physicalSize = Size(width, 768);
       await t.pumpAndSettle();
       expect(task.calendarQuery, '001707253');
@@ -244,6 +254,14 @@ void main() {
       expect(task.calendarSelectedOrderId, order);
       expect(t.takeException(), isNull);
     }
+    await t.tap(history);
+    await t.pumpAndSettle();
+    expect(task.calendarHistory, isFalse);
+    expect(task.calendarQuery, '001707253');
+    expect(find.text('全部历史 · 出库 16 箱'), findsNothing);
+    expect(find.text('2026-12-21 · 出库 4 箱'), findsNothing);
+    expect(find.textContaining('出库 12 箱'), findsWidgets);
+    await captureDesktopUi(t, 'calendar-history-inactive');
     print(
         'CONTEXT query=001707253 history=true selected=$order resizePreserved=true');
     await end(t);

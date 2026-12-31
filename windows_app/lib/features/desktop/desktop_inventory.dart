@@ -1126,13 +1126,30 @@ class _DesktopInventoryState extends State<DesktopInventory> {
     return [for (final m in movements) (m, byId[m.orderId])];
   }
 
+  ({int inbound, int outbound}) _movementTotals(
+      List<(StockMovement, Order?)> rows) {
+    var inbound = 0, outbound = 0;
+    for (final (movement, _) in rows) {
+      if (movement.type == StockMovementType.initial ||
+          movement.type == StockMovementType.inAdjust) {
+        inbound += movement.boxes;
+      } else {
+        outbound += movement.boxes;
+      }
+    }
+    return (inbound: inbound, outbound: outbound);
+  }
+
   Widget _movements(int batchId) => FutureBuilder<
           List<(StockMovement, Order?)>>(
+      key: ValueKey(batchId),
       future:
           _movementFutures.putIfAbsent(batchId, () => _movementRows(batchId)),
       builder: (context, snapshot) {
         final groups = <String, List<(StockMovement, Order?)>>{};
-        for (final entry in snapshot.data ?? <(StockMovement, Order?)>[]) {
+        final rows = snapshot.data ?? const <(StockMovement, Order?)>[];
+        final totals = _movementTotals(rows);
+        for (final entry in rows) {
           (groups[desktopDate(entry.$1.movementDate)] ??= []).add(entry);
         }
         return Column(
@@ -1169,20 +1186,23 @@ class _DesktopInventoryState extends State<DesktopInventory> {
                               ? '全部收起'
                               : '全部展开'))
                   ]),
+              if (groups.isNotEmpty)
+                DefaultTextStyle.merge(
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary),
+                    child: Wrap(spacing: 16, runSpacing: 4, children: [
+                      Text('累计出库 ${totals.outbound} 箱', softWrap: false),
+                      if (totals.inbound != 0)
+                        Text('累计入库 ${totals.inbound} 箱', softWrap: false),
+                    ])),
               const SizedBox(height: 8),
               if (snapshot.hasError) const Text('流水读取失败'),
               if (snapshot.hasData && groups.isEmpty) const Text('暂无库存流水'),
               for (final group in groups.entries)
                 Builder(builder: (context) {
-                  var inbound = 0, outbound = 0;
-                  for (final (movement, _) in group.value) {
-                    if (movement.type == StockMovementType.initial ||
-                        movement.type == StockMovementType.inAdjust) {
-                      inbound += movement.boxes;
-                    } else {
-                      outbound += movement.boxes;
-                    }
-                  }
+                  final (:inbound, :outbound) = _movementTotals(group.value);
                   return ExpansionTile(
                       key: PageStorageKey('inventory-day-${group.key}'),
                       controller: _dayControllers.putIfAbsent(

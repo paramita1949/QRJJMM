@@ -155,6 +155,7 @@ void main() {
                 findsOneWidget);
             expect(find.byKey(const PageStorageKey('inventory-day-2026-06-05')),
                 findsNothing);
+            expect(find.text('累计入库 7 箱'), findsOneWidget);
             await open();
             await t.tap(find.descendant(of: popup, matching: find.text('全部')));
             await t.pumpAndSettle();
