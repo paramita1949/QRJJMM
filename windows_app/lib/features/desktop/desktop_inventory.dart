@@ -441,7 +441,7 @@ class _DesktopInventoryState extends State<DesktopInventory> {
     }
     final value = _value(r, column);
     if (column == _InventoryColumn.boards) {
-      return value == null ? '—' : '$value版';
+      return value == null ? '—' : '$value板';
     }
     if (column == _InventoryColumn.loose) {
       return value == null
@@ -878,13 +878,46 @@ class _DesktopInventoryState extends State<DesktopInventory> {
           final minimum = widths.values.fold<double>(0, (a, b) => a + b);
           final width = bounds.maxWidth > minimum ? bounds.maxWidth : minimum;
           final actual = widths;
-          Widget cell(_InventoryColumn column, Widget child, {Key? key}) =>
-              Container(
-                  key: key,
-                  width: actual[column],
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: child);
+          Widget cell(_InventoryColumn column, InventoryDetailRow r) {
+            final isCode = column == _InventoryColumn.code;
+            final isTotal = column == _InventoryColumn.total;
+            Widget content = column == _InventoryColumn.batch
+                ? DefaultTextStyle.merge(
+                    textAlign: TextAlign.center,
+                    child: BatchCodeText(
+                        database: widget.database,
+                        productCode: r.product.code,
+                        dateBatch: r.batch.dateBatch,
+                        batch: r.batch.actualBatch))
+                : Text(_display(r, column),
+                    textAlign: TextAlign.center,
+                    maxLines: column == _InventoryColumn.name ||
+                            column == _InventoryColumn.remark
+                        ? 2
+                        : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: isTotal || column == _InventoryColumn.available
+                            ? colors.primary
+                            : null,
+                        fontWeight: isTotal ||
+                                isCode ||
+                                column == _InventoryColumn.date
+                            ? FontWeight.w600
+                            : null));
+            if (isCode) {
+              final name = r.product.name.trim();
+              if (name.isNotEmpty && name != r.product.code) {
+                content = Tooltip(message: name, child: content);
+              }
+            }
+            return Container(
+                key: ValueKey('inventory-cell-${column.name}-${r.batch.id}'),
+                width: actual[column],
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: content);
+          }
           return Scrollbar(
               controller: _horizontal,
               thumbVisibility: true,
@@ -996,15 +1029,7 @@ class _DesktopInventoryState extends State<DesktopInventory> {
                                                                         width:
                                                                             28)
                                                                   else
-                                                                    cell(
-                                                                        column,
-                                                                        Tooltip(
-                                                                            message: _display(r,
-                                                                                column),
-                                                                            child: column == _InventoryColumn.batch
-                                                                                ? DefaultTextStyle.merge(textAlign: TextAlign.center, child: BatchCodeText(database: widget.database, productCode: r.product.code, dateBatch: r.batch.dateBatch, batch: r.batch.actualBatch))
-                                                                                : Text(_display(r, column), textAlign: TextAlign.center, maxLines: column == _InventoryColumn.name || column == _InventoryColumn.remark ? 2 : 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: column == _InventoryColumn.total || column == _InventoryColumn.available ? colors.primary : null, fontWeight: column == _InventoryColumn.total || column == _InventoryColumn.code || column == _InventoryColumn.date ? FontWeight.w600 : null))),
-                                                                        key: ValueKey('inventory-cell-${column.name}-${r.batch.id}')),
+                                                                    cell(column, r),
                                                               ]))));
                                             })),
                       ]))));

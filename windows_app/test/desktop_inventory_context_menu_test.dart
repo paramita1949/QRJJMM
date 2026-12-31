@@ -46,7 +46,7 @@ void main() {
       expect(
           find.descendant(
               of: find.byKey(const ValueKey('inventory-cell-boards-1')),
-              matching: find.text('7版')),
+              matching: find.text('7板')),
           findsOneWidget);
       expect(
           find.descendant(
