@@ -19,6 +19,7 @@ class DesktopGeometry {
         'order-workbench' => const Size(224, 208),
         'daily-report' => const Size(248, 208),
         'monthly-report' => const Size(320, 360),
+        'merchant-ranking' || 'product-ranking' => const Size(320, 320),
         'time-tools' => const Size(224, 96),
         'shortcuts' => const Size(280, 180),
         _ => const Size(280, 240),
@@ -29,6 +30,8 @@ class DesktopGeometry {
         'order-workbench' => const Rect.fromLTWH(392, 24, 344, 272),
         'daily-report' => const Rect.fromLTWH(760, 24, 336, 272),
         'monthly-report' => const Rect.fromLTWH(24, 1168, 1072, 560),
+        'merchant-ranking' || 'product-ranking' =>
+          const Rect.fromLTWH(24, 24, 480, 560),
         'order-trend' => const Rect.fromLTWH(736, 192, 360, 256),
         'month-total' => const Rect.fromLTWH(736, 472, 360, 256),
         'flow-trend' => const Rect.fromLTWH(24, 528, 688, 240),

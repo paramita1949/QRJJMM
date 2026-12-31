@@ -34,6 +34,8 @@ IconData desktopComponentIcon(String type) => switch (type) {
       'date-range' => Icons.date_range,
       'order-status' => Icons.donut_small_outlined,
       'stock-ranking' => Icons.leaderboard_outlined,
+      'merchant-ranking' => Icons.storefront_outlined,
+      'product-ranking' => Icons.barcode_reader,
       _ => Icons.extension_outlined,
     };
 
@@ -484,7 +486,12 @@ class _DesktopCanvasState extends State<DesktopCanvas> {
                                     border: Border(
                                         bottom: BorderSide(
                                             color: colors.outlineVariant))),
-                                child: Stack(children: [
+                                child: Stack(
+                                  alignment: c.type == 'merchant-ranking' ||
+                                          c.type == 'product-ranking'
+                                      ? Alignment.centerLeft
+                                      : AlignmentDirectional.topStart,
+                                  children: [
                                   Row(children: [
                                     Icon(desktopComponentIcon(c.type),
                                         size: 18, color: colors.primary),

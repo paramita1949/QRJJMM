@@ -289,6 +289,8 @@ const desktopWidgetTitles = {
   'date-range': '时间范围',
   'order-status': '运单状态分布',
   'stock-ranking': '产品库存排名',
+  'merchant-ranking': '商家出库榜',
+  'product-ranking': '产品码出库榜',
 };
 
 /// Existing business entry points: add a registry entry, not another sidebar page.

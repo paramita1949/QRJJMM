@@ -19,6 +19,8 @@ import 'desktop_preferences.dart';
 import 'desktop_workspaces.dart';
 import 'desktop_dates.dart';
 import 'desktop_operation_components.dart';
+import 'desktop_outbound_ranking.dart';
+import 'outbound_ranking_data.dart';
 
 String desktopOrderStatus(OrderStatus status) => switch (status) {
       OrderStatus.pending => '待拣货',
@@ -63,11 +65,13 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
   int? _dailyOrder;
   int? _monthlyOrder;
   late Future<DesktopOverview> _overview;
+  Future<List<OutboundPair>>? _ranking;
   StreamSubscription<Object?>? _changes;
   int _liveRevision = 0;
   late DateTimeRange? _overviewRange;
   DateTimeRange? get _range => _overviewRange;
   void _reloadOverview() {
+    _ranking = null;
     widget.taskContext?.overviewDateRange = _range;
     _overview = DesktopData(widget.database).overview(range: _range);
     _liveRevision++;
@@ -183,6 +187,8 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
                                   'order-workbench',
                                   'daily-report',
                                   'monthly-report',
+                                  'merchant-ranking',
+                                  'product-ranking',
                                   'order-trend',
                                   'month-total',
                                   'flow-trend'
@@ -485,6 +491,15 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
                     onPressed: () => _open(entry.key, config.id),
                     child: Text(entry.value)),
             ]));
+      case 'merchant-ranking':
+      case 'product-ranking':
+        return DesktopOutboundRanking(
+            key: ValueKey(config.id),
+            merchantsFirst: config.type == 'merchant-ranking',
+            database: widget.database,
+            range: _range!,
+            pairs: _ranking ??= loadOutboundPairs(widget.database, _range!),
+            retry: () => setState(_reloadOverview));
       case 'order-status':
       case 'stock-ranking':
         return DesktopOperationalComponent(
