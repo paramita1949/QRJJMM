@@ -169,7 +169,7 @@ class _DesktopCanvasState extends State<DesktopCanvas> {
       final w = widget.workspace;
       final existing = w.widgets.where((c) => c.type == type).firstOrNull;
       if (existing != null &&
-          !['order-trend', 'month-total', 'flow-trend'].contains(type)) {
+          !repeatableDesktopWidgets.contains(type)) {
         _reveal(existing.id);
         return;
       }
@@ -423,7 +423,7 @@ class _DesktopCanvasState extends State<DesktopCanvas> {
                           ])))),
           ]));
   bool _existing(String type) =>
-      !['order-trend', 'month-total', 'flow-trend'].contains(type) &&
+      !repeatableDesktopWidgets.contains(type) &&
       widget.workspace.widgets.any((c) => c.type == type);
   Widget _card(DesktopWidgetConfig c) {
     final w = widget.workspace,

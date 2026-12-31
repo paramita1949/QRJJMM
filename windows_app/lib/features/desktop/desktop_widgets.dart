@@ -20,7 +20,6 @@ import 'desktop_workspaces.dart';
 import 'desktop_dates.dart';
 import 'desktop_operation_components.dart';
 import 'desktop_outbound_ranking.dart';
-import 'outbound_ranking_data.dart';
 
 String desktopOrderStatus(OrderStatus status) => switch (status) {
       OrderStatus.pending => '待拣货',
@@ -65,13 +64,11 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
   int? _dailyOrder;
   int? _monthlyOrder;
   late Future<DesktopOverview> _overview;
-  Future<List<OutboundPair>>? _ranking;
   StreamSubscription<Object?>? _changes;
   int _liveRevision = 0;
   late DateTimeRange? _overviewRange;
   DateTimeRange? get _range => _overviewRange;
   void _reloadOverview() {
-    _ranking = null;
     widget.taskContext?.overviewDateRange = _range;
     _overview = DesktopData(widget.database).overview(range: _range);
     _liveRevision++;
@@ -498,7 +495,10 @@ class _DesktopDashboardState extends State<DesktopDashboard> {
             merchantsFirst: config.type == 'merchant-ranking',
             database: widget.database,
             range: _range!,
-            pairs: _ranking ??= loadOutboundPairs(widget.database, _range!),
+            revision: _liveRevision,
+            store: widget.workspace.store,
+            preferenceKey:
+                'ranking-${widget.workspace.preset.name}-${Uri.encodeComponent(config.id)}',
             retry: () => setState(_reloadOverview));
       case 'order-status':
       case 'stock-ranking':

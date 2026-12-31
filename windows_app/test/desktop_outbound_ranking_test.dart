@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:qrscan_windows/features/desktop/outbound_filters.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -92,8 +93,11 @@ void main() {
     expect(w.widgets.where((c) => types.contains(c.type)), isEmpty);
     w.beginEdit();
     for (final type in types) {
-      expect(w.addAt(type), isNotNull);
-      expect(w.addAt(type), isNull);
+      final first = w.addAt(type);
+      expect(first, isNotNull);
+      final second = w.addAt(type);
+      expect(second, isNotNull);
+      expect(second, isNot(first));
     }
     await w.save();
     final restored = await DesktopWorkspace.load(store: store);
@@ -102,7 +106,7 @@ void main() {
         .where((c) => types.contains(c.type))
         .map(restored.geometry)
         .toList();
-    expect(cards, hasLength(2));
+    expect(cards, hasLength(4));
     expect(cards.first.size, const Size(480, 560));
     expect(cards.first.overlaps(cards.last), isFalse);
   });
@@ -153,19 +157,27 @@ void main() {
             boxes: 4));
       }
     }
-    final data = await loadOutboundPairs(db, range);
+    Future<List<OutboundRank>> ranked(bool merchants, RankMetric metric,
+            {String? parent}) =>
+        loadOutboundRanks(db, range,
+            merchants: merchants,
+            filter: RankFilter(metric: metric),
+            parent: parent);
+    final data = await ranked(true, RankMetric.boxes);
     expect(data, hasLength(2));
-    expect(rankOutbound(data, merchants: true, pieces: false).first,
-        (id: '嘉诚', name: '', quantity: 16));
-    expect(rankOutbound(data, merchants: true, pieces: true).first,
+    expect(data.first, (id: '嘉诚', name: '', quantity: 16));
+    expect((await ranked(true, RankMetric.pieces)).first,
         (id: '', name: '', quantity: 192));
     expect(
-        rankOutbound(data, merchants: false, pieces: true, parent: '嘉诚')
-            .single
-            .quantity,
+        (await ranked(false, RankMetric.pieces, parent: '嘉诚')).single.quantity,
         128);
-    expect(rankOutbound(data, merchants: false, pieces: false).single.quantity,
-        24);
+    expect((await ranked(false, RankMetric.boxes)).single.quantity, 24);
+    expect((await ranked(true, RankMetric.orders)).first.quantity, 1);
+    expect((await ranked(true, RankMetric.days)).first.quantity, 2);
+    expect((await ranked(false, RankMetric.average)).single.quantity, 16);
+    expect((await loadOutboundRanks(db, null, merchants: true)).first.quantity,
+        32);
+    expect(await rankYears(db), [2027, 2026]);
     final sources = await loadOutboundSources(db, range, '嘉诚', '0001');
     expect(sources, hasLength(4));
     expect(sources.map((r) => r.batch).toSet(), {'A', 'B'});
@@ -176,7 +188,7 @@ void main() {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     var retries = 0;
-    Widget app(double width, Future<List<OutboundPair>> pairs) => MaterialApp(
+    Widget app(double width, int revision) => MaterialApp(
         home: Scaffold(
             body: SizedBox(
                 width: width,
@@ -185,33 +197,38 @@ void main() {
                     database: db,
                     range: range,
                     merchantsFirst: true,
-                    pairs: pairs,
+                    revision: revision,
                     retry: () => retries++))));
-    await t.pumpWidget(app(320, Future.value([])));
+    await t.pumpWidget(app(320, 0));
     await t.pumpAndSettle();
     expect(find.text('所选日期暂无出库记录'), findsOneWidget);
-    final error = Future<List<OutboundPair>>.delayed(
-        const Duration(milliseconds: 10), () => throw StateError('error'));
-    await t.pumpWidget(app(320, error));
-    await t.pump(const Duration(milliseconds: 15));
+    await db
+        .customStatement('ALTER TABLE stock_movements RENAME TO unavailable');
+    await t.pumpWidget(app(320, 1));
     await t.pumpAndSettle();
     await t.tap(find.text('读取失败，点击重试'));
     expect(retries, 1);
-    final data = Future.value([
-      (
-        merchant: '很长的商家全称测试日用百货有限公司',
-        code: '001',
-        name: '样品',
-        boxes: 120,
-        pieces: 1200
-      )
-    ]);
-    for (final width in [339.0, 340.0, 341.0, 600.0, 740.0]) {
-      await t.pumpWidget(app(width, data));
+    await db
+        .customStatement('ALTER TABLE unavailable RENAME TO stock_movements');
+    await seed(db);
+    await db.customStatement(
+        "UPDATE orders SET merchant_name='很长的商家全称测试日用百货有限公司' WHERE id=1");
+    for (final width in [
+      339.0,
+      340.0,
+      341.0,
+      432.0,
+      433.0,
+      434.0,
+      600.0,
+      740.0
+    ]) {
+      await t.pumpWidget(app(width, 2));
       await t.pumpAndSettle();
       final field = t.getRect(find.byType(TextField));
       final unit = t.getCenter(find.text('箱数'));
       expect(unit.dy > field.bottom, width < 340);
+      expect(find.text('全部记录'), width < 433 ? findsNothing : findsOneWidget);
       expect(t.getSize(find.byType(ListView)).width, width.clamp(0.0, 600.0));
       expect(t.takeException(), isNull);
     }
@@ -250,12 +267,13 @@ void main() {
       expect(inside(1, find.text('080021')), findsOneWidget);
       await captureDesktopUi(t, 'ranking-overview');
       expect(inside(0, find.text('30.8%')), findsOneWidget);
-      await t.tap(inside(0, find.text('查看全部 7 家商家')));
+      expect(find.textContaining('查看全部'), findsNothing);
+      expect(find.text('收起'), findsNothing);
+      final list = inside(0, find.byType(ListView));
+      await t.drag(list, const Offset(0, -300));
       await t.pumpAndSettle();
-      await t.drag(inside(0, find.byType(ListView)), const Offset(0, -240));
-      await t.pumpAndSettle();
-      expect(inside(0, find.text('星河百货')), findsOneWidget);
-      await t.tap(inside(0, find.text('收起')));
+      expect(inside(0, find.text('星河百货')).hitTestable(), findsOneWidget);
+      await t.drag(list, const Offset(0, 350));
       await t.pumpAndSettle();
       await t.tap(inside(0, find.text('华联商贸')));
       await t.pumpAndSettle();
@@ -320,6 +338,227 @@ void main() {
       expect(find.text('所选日期暂无出库记录'), findsNWidgets(2));
       expect(jsonEncode(w.savedDocument), original);
       expect(t.takeException(), isNull);
+    } finally {
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+      w.dispose();
+      await db.close();
+    }
+  });
+
+  test('relative dates, fixed calendar periods, leap year and rollover', () {
+    final now = DateTime(2024, 3, 1, 14);
+    DateTimeRange at(RankPeriod p) => RankTime(p).resolve(range, now)!;
+    expect(const RankTime().resolve(range, now), range);
+    expect(const RankTime(RankPeriod.all).resolve(range, now), isNull);
+    expect(at(RankPeriod.lastMonth).end, DateTime(2024, 2, 29));
+    expect(at(RankPeriod.lastQuarter).start, DateTime(2023, 10));
+    expect(at(RankPeriod.lastYear).start, DateTime(2023));
+    expect(at(RankPeriod.lastWeek).end, DateTime(2024, 2, 25));
+    expect(at(RankPeriod.week).start, DateTime(2024, 2, 26));
+    expect(at(RankPeriod.year).end, DateTime(2024, 3));
+    for (final p in RankPeriod.values.where((p) => p.days != null)) {
+      expect(at(p).duration.inDays + 1, p.days);
+    }
+    final fixed = RankTime(RankPeriod.fixedYear, DateTime(2023));
+    expect(fixed.resolve(range, now)!.end, DateTime(2023, 12, 31));
+    expect(fixed.shift(DateTime(2023), 1).label, '2024年');
+    final q = RankTime(RankPeriod.fixedQuarter, DateTime(2024, 10));
+    expect(q.shift(DateTime(2024, 10), 1).resolve(range, now)!.end,
+        DateTime(2025, 3, 31));
+    final custom = RankTime(
+        RankPeriod.custom, DateTime(2023, 12, 22), DateTime(2024, 1, 5));
+    final f = RankFilter(
+        time: custom,
+        merchants: const {'甲', '乙'},
+        codes: const {'0001'},
+        limit: 20,
+        minimum: 80);
+    expect(RankFilter.decode(f.encode()).encode(), f.encode());
+  });
+
+  test('distinct counts, combined selections, minimum and paged details',
+      () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await seed(db);
+    const f = RankFilter(
+        merchants: {'华联商贸', '鑫民日化'},
+        codes: {'080021', '080022'},
+        batches: {'JM-1210', 'JM-1211'});
+    Future<List<OutboundRank>> read(RankFilter filter,
+            {bool merchants = true, String? parent}) =>
+        loadOutboundRanks(db, null,
+            merchants: merchants, filter: filter, parent: parent);
+    expect((await read(f)).length, 2);
+    expect((await read(f.copy(metric: RankMetric.coverage))).first.quantity, 2);
+    expect(
+        (await read(f.copy(metric: RankMetric.coverage), merchants: false))
+            .first
+            .quantity,
+        2);
+    expect((await read(f.copy(metric: RankMetric.days))).first.quantity, 1);
+    expect((await read(f.copy(metric: RankMetric.orders))).first.quantity, 2);
+    expect(
+        (await read(f.copy(metric: RankMetric.average))).first.quantity, 1333);
+    final one = f.copy(batches: {'JM-1210'}, minimum: 1200);
+    expect((await read(one)).single.quantity, 1630);
+    expect((await read(one, merchants: false, parent: '华联商贸')).single.quantity,
+        1630);
+    expect(
+        (await loadOutboundSources(db, null, '华联商贸', '080021', filter: one))
+            .single
+            .boxes,
+        1630);
+    expect(await loadOutboundSources(db, null, '华联商贸', '080022', filter: one),
+        isEmpty);
+    for (var i = 1; i <= 32; i++) {
+      await db.into(db.stockMovements).insert(StockMovementsCompanion.insert(
+          batchId: 1,
+          orderId: const Value(1),
+          type: StockMovementType.orderOut,
+          movementDate: DateTime(2025, 1, i),
+          boxes: i));
+    }
+    final first = await loadOutboundSources(db, null, '华联商贸', '080021');
+    final next = await loadOutboundSources(db, null, '华联商贸', '080021',
+        offset: sourcePageSize);
+    expect(first.length, sourcePageSize + 1);
+    expect(first.last, next.first);
+    expect(next.length, 3);
+    expect((await read(f.copy(metric: RankMetric.orders))).first.quantity, 2);
+    expect((await read(f.copy(metric: RankMetric.days))).first.quantity, 33);
+  });
+
+  testWidgets(
+      'history, calendar selection, multi-select, restore and scrolling past rank 50',
+      (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1152, 678);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final w = await workspace();
+    await seed(db);
+    for (var i = 0; i < 48; i++) {
+      final id = await db.into(db.orders).insert(OrdersCompanion.insert(
+          waybillNo: 'L$i',
+          merchantName: '门店 ${100 + i}',
+          orderDate: DateTime(2025)));
+      await db.into(db.stockMovements).insert(StockMovementsCompanion.insert(
+          batchId: 1,
+          orderId: Value(id),
+          type: StockMovementType.orderOut,
+          movementDate: DateTime(2025, 8),
+          boxes: 48 - i));
+    }
+    final task = DesktopTaskContext()..overviewDateRange = range;
+    Widget app([double scale = 1]) => captureUi(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: desktopCaptureTheme,
+        builder: (c, child) => MediaQuery(
+            data:
+                MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!),
+        home: Scaffold(
+            body: DesktopDashboard(
+                database: db,
+                workspace: w,
+                taskContext: task,
+                onOpenModule: (_) {},
+                onNewOrder: () {}))));
+    Future<void> tap(Finder f) async {
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+
+    final panel = find.byKey(const ValueKey('rank-popover'));
+    Finder option(String text) =>
+        find.descendant(of: panel.last, matching: find.text(text));
+    try {
+      await t.pumpWidget(app());
+      await t.pumpAndSettle();
+      await tap(inside(0, find.text('全部记录')));
+      expect(inside(0, find.text('55 家商家')), findsOneWidget);
+      expect(inside(1, find.text('14,544 箱')), findsOneWidget);
+      final timeButton = inside(
+          1,
+          find.ancestor(
+              of: find.text('跟随工作台'),
+              matching: find.byWidgetPredicate((w) => w is TextButton)));
+      final buttonBounds = t.getRect(timeButton);
+      await tap(timeButton);
+      expect(t.getSize(panel).width, 392);
+      expect(t.getRect(panel).left, closeTo(buttonBounds.left, .1));
+      expect(t.getRect(panel).top, closeTo(buttonBounds.bottom + 6, .1));
+      await captureDesktopUi(t, 'ranking-period');
+      await tap(option('2026年'));
+      await tap(inside(1, find.byTooltip('上一期')));
+      expect(inside(1, find.text('2025年')), findsOneWidget);
+      expect(inside(1, find.text('1 个产品码')), findsOneWidget);
+      await tap(inside(1, find.byTooltip('下一期')));
+      await captureDesktopUi(t, 'ranking-history');
+      final list = inside(0, find.byType(ListView));
+      final before = t.getTopLeft(card(0));
+      for (var i = 0; i < 13; i++) {
+        await t.drag(list, const Offset(0, -280));
+        await t.pumpAndSettle();
+      }
+      expect(t.getTopLeft(card(0)), before);
+      expect(inside(0, find.text('55')).hitTestable(), findsOneWidget);
+      expect(inside(0, find.text('全部记录')).hitTestable(), findsOneWidget);
+      await captureDesktopUi(t, 'ranking-scroll');
+      await tap(inside(0, find.byTooltip('高级筛选')));
+      expect(t.getSize(panel).width, 420);
+      await tap(option('订单数'));
+      await tap(option('商家'));
+      await tap(find.text('华联商贸').last);
+      await tap(find.text('嘉诚百货').last);
+      await tap(option('确定（2）'));
+      await captureDesktopUi(t, 'ranking-advanced');
+      await tap(option('应用筛选'));
+      expect(inside(0, find.text('7 单')), findsWidgets);
+      expect(inside(0, find.text('鑫民日化')), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+      task.overviewDateRange =
+          DateTimeRange(start: DateTime(2020), end: DateTime(2020));
+      await t.pumpWidget(app());
+      await t.pumpAndSettle();
+      expect(inside(0, find.text('7 单')), findsWidgets);
+      expect(inside(1, find.text('2026年')), findsOneWidget);
+      await tap(inside(0, find.byTooltip('高级筛选')));
+      await tap(option('重置筛选'));
+      await tap(option('应用筛选'));
+      expect(inside(0, find.text('55 家商家')), findsOneWidget);
+      await tap(inside(1, find.text('2026年')));
+      await tap(option('季度'));
+      await tap(option('第4季度'));
+      expect(inside(1, find.text('2026年第4季度')), findsOneWidget);
+      await tap(inside(1, find.text('2026年第4季度')));
+      await tap(option('自定义'));
+      await t.enterText(
+          find.byKey(const ValueKey('desktop-date-start')), '2025-01-01');
+      await t.enterText(
+          find.byKey(const ValueKey('desktop-date-end')), '2025-12-31');
+      await tap(find.byKey(const ValueKey('desktop-date-apply')));
+      expect(inside(1, find.text('1 个产品码')), findsOneWidget);
+      await tap(inside(0, find.byTooltip('高级筛选')));
+      await tap(option('前10'));
+      for (final size in [
+        const Size(800, 600),
+        const Size(1024, 768),
+        const Size(1920, 768)
+      ]) {
+        t.view.physicalSize = size;
+        await t.pumpWidget(app(1.5));
+        await t.pumpAndSettle();
+        expect(t.getRect(panel).right, lessThanOrEqualTo(size.width));
+        expect(t.getRect(panel).bottom, lessThanOrEqualTo(size.height));
+        expect(t.takeException(), isNull);
+      }
+      await tap(option('应用筛选'));
+      expect(inside(0, find.text('前 10 名')), findsOneWidget);
     } finally {
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();

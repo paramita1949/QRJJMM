@@ -306,6 +306,14 @@ const desktopComponentModules = <String, String>{
   'ai': 'ai',
 };
 
+const repeatableDesktopWidgets = {
+  'order-trend',
+  'month-total',
+  'flow-trend',
+  'merchant-ranking',
+  'product-ranking',
+};
+
 class DesktopWidgetConfig {
   const DesktopWidgetConfig({
     required this.id,
@@ -391,8 +399,7 @@ class DesktopWidgetConfig {
       if (entry is! Map || entry['type'] is! String) continue;
       final type = entry['type'] as String;
       if (!RegExp(r'^[a-z][a-z0-9-]{0,63}$').hasMatch(type) ||
-          (!types.add(type) &&
-              !['order-trend', 'month-total', 'flow-trend'].contains(type))) {
+          (!types.add(type) && !repeatableDesktopWidgets.contains(type))) {
         continue;
       }
       final rawId = entry['id'];
@@ -894,8 +901,10 @@ class DesktopWorkspace extends ChangeNotifier {
         widgets.length >= 24) {
       return null;
     }
-    final chart = ['order-trend', 'month-total', 'flow-trend'].contains(type);
-    if (!chart && widgets.any((c) => c.type == type)) return null;
+    if (!repeatableDesktopWidgets.contains(type) &&
+        widgets.any((c) => c.type == type)) {
+      return null;
+    }
     final initial = DesktopGeometry.initial(type, widgets.length);
     final rect = DesktopGeometry.vacant(
         position == null
@@ -906,8 +915,12 @@ class DesktopWorkspace extends ChangeNotifier {
         widgets.map(geometry),
         canvasWidth: canvasWidth);
     remember();
+    var stamp = DateTime.now().microsecondsSinceEpoch;
+    while (widgets.any((item) => item.id == '$type-$stamp')) {
+      stamp++;
+    }
     _draft!.add(DesktopWidgetConfig(
-            id: '$type-${DateTime.now().microsecondsSinceEpoch}',
+            id: '$type-$stamp',
             type: type,
             span: type == 'summary'
                 ? 12

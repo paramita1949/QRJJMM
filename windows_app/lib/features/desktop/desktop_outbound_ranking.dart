@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:qrscan_windows/data/app_database.dart';
 import 'desktop_dates.dart';
+import 'desktop_preferences.dart';
+import 'outbound_filter_panel.dart';
+import 'outbound_filters.dart';
 import 'outbound_ranking_data.dart';
 
-String _number(int n) => n
-    .toString()
-    .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+String _number(num n) => (n is int ? n.toString() : n.toStringAsFixed(2))
+    .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?:\.|$))'), (m) => '${m[1]},');
 String _label(String id) => id.isEmpty ? '未记录商家' : id;
 
 class DesktopOutboundRanking extends StatefulWidget {
@@ -14,13 +17,17 @@ class DesktopOutboundRanking extends StatefulWidget {
       {super.key,
       required this.merchantsFirst,
       required this.database,
-      required this.pairs,
+      this.store,
+      this.preferenceKey = 'ranking',
+      this.revision = 0,
       required this.range,
       required this.retry});
   final bool merchantsFirst;
   final AppDatabase database;
-  final Future<List<OutboundPair>> pairs;
   final DateTimeRange range;
+  final DesktopPreferenceStore? store;
+  final String preferenceKey;
+  final int revision;
   final VoidCallback retry;
   @override
   State<DesktopOutboundRanking> createState() => _RankingState();
@@ -29,25 +36,126 @@ class DesktopOutboundRanking extends StatefulWidget {
 class _RankingState extends State<DesktopOutboundRanking> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
-  bool _pieces = false, _all = false;
-  String? _parent;
+  RankFilter _filter = const RankFilter();
+  Timer? _midnight;
+  String? _parent, _parentName;
   late bool _merchants = widget.merchantsFirst;
-  String get _unit => _pieces ? '件' : '箱';
+  Future<List<OutboundRank>>? _ranks;
+  DateTimeRange? _range;
+  bool _ready = false;
+  RankFilter get _active => _parent == null
+      ? _filter
+      : _filter.copy(
+          minimum: 0,
+          metric: _filter.metric == RankMetric.coverage
+              ? RankMetric.boxes
+              : _filter.metric);
+  RankMetric get _metric => _active.metric;
+  String get _unit => _metric.suffix(_merchants);
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  Future<void> _restore() async {
+    final store = widget.store, key = widget.preferenceKey;
+    RankFilter filter = const RankFilter();
+    try {
+      final raw = await store?.read(key);
+      if (raw != null) filter = RankFilter.decode(raw);
+    } catch (e) {
+      debugPrint('排行榜筛选读取失败 $e');
+    }
+    if (!mounted || key != widget.preferenceKey || store != widget.store) {
+      return;
+    }
+    setState(() {
+      _filter = filter;
+      _ready = true;
+      _reload();
+    });
+  }
+
+  void _reload() {
+    if (!_ready) return;
+    final now = DateTime.now();
+    _range = _filter.time.resolve(widget.range, now);
+    _ranks = loadOutboundRanks(widget.database, _range,
+        merchants: _merchants, filter: _active, parent: _parent);
+    _midnight?.cancel();
+    if (_filter.time.period.index >= RankPeriod.today.index &&
+        _filter.time.period.index < RankPeriod.fixedYear.index) {
+      _midnight =
+          Timer(DateTime(now.year, now.month, now.day + 1).difference(now), () {
+        if (mounted) setState(_reload);
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(DesktopOutboundRanking old) {
+    super.didUpdateWidget(old);
+    if (old.store != widget.store ||
+        old.preferenceKey != widget.preferenceKey) {
+      _ready = false;
+      _parent = null;
+      _merchants = widget.merchantsFirst;
+      _search.clear();
+      _ranks = null;
+      _restore();
+    } else if (old.revision != widget.revision ||
+        old.database != widget.database ||
+        old.range != widget.range && _filter.time.period == RankPeriod.follow) {
+      _reload();
+    }
+  }
+
+  Future<void> _apply(RankFilter next) async {
+    if (!mounted) return;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() {
+      if (_parent != null &&
+          (next.metric == RankMetric.coverage &&
+                  next.metric != _filter.metric ||
+              next.minimum != _filter.minimum ||
+              (_merchants ? next.codes : next.merchants).isNotEmpty &&
+                  !(_merchants ? next.codes : next.merchants)
+                      .contains(_parent))) {
+        _parent = null;
+        _merchants = widget.merchantsFirst;
+        _search.clear();
+      }
+      _filter = next;
+      _reload();
+    });
+    try {
+      await widget.store?.write(widget.preferenceKey, next.encode());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(const SnackBar(content: Text('筛选已生效，未能保存')));
+      }
+    }
+  }
 
   @override
   void dispose() {
+    _midnight?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  void _open(String? id) {
+  void _open(String? id, [String? name]) {
     if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {
       _parent = id;
+      _parentName = name;
       _merchants = id == null ? widget.merchantsFirst : !_merchants;
       _search.clear();
-      _all = false;
+      _reload();
     });
   }
 
@@ -58,8 +166,12 @@ class _RankingState extends State<DesktopOutboundRanking> {
     final card = box.localToGlobal(Offset.zero) & box.size;
     final top =
         (row.findRenderObject()! as RenderBox).localToGlobal(Offset.zero).dy;
-    final sources =
-        loadOutboundSources(widget.database, widget.range, merchant, code);
+    final db = widget.database, filter = _active, range = _range;
+    var offset = 0;
+    Future<List<OutboundSource>> page() =>
+        loadOutboundSources(db, range, merchant, code,
+            filter: filter, offset: offset);
+    var sources = page();
     final reverse = await showDialog<bool>(
         context: context,
         barrierColor: Colors.black12,
@@ -106,7 +218,7 @@ class _RankingState extends State<DesktopOutboundRanking> {
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleSmall),
-                                  Text(desktopRangeText(widget.range),
+                                  Text(desktopRangeText(range),
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall),
@@ -120,43 +232,83 @@ class _RankingState extends State<DesktopOutboundRanking> {
                                           label: Text(_merchants
                                               ? '查看该商家的产品榜'
                                               : '查看该产品的商家榜'))),
-                                  FutureBuilder<List<OutboundSource>>(
-                                      future: sources,
-                                      builder: (context, s) {
-                                        if (s.hasError) {
-                                          return const Text('出库明细读取失败，请关闭后重试');
-                                        }
-                                        if (!s.hasData) {
-                                          return const LinearProgressIndicator();
-                                        }
-                                        if (s.data!.isEmpty) {
-                                          return const Text('暂无出库明细');
-                                        }
-                                        return Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              for (final source in s.data!) ...[
-                                                const Divider(),
-                                                Text(
-                                                    '${desktopDate(source.date)} · 运单 ${source.waybill}'),
-                                                Text(
-                                                    '批号 ${source.batch}   ${_number(source.boxes)} 箱 · ${_number(source.pieces)} 件',
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .bodySmall)
-                                              ]
-                                            ]);
-                                      })
+                                  StatefulBuilder(
+                                      builder: (context, refresh) =>
+                                          FutureBuilder<List<OutboundSource>>(
+                                              future: sources,
+                                              builder: (context, s) {
+                                                if (s.hasError) {
+                                                  return const Text(
+                                                      '出库明细读取失败，请关闭后重试');
+                                                }
+                                                if (s.connectionState !=
+                                                        ConnectionState.done ||
+                                                    !s.hasData) {
+                                                  return const LinearProgressIndicator();
+                                                }
+                                                if (s.data!.isEmpty) {
+                                                  return const Text('暂无出库明细');
+                                                }
+                                                return Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      for (final source
+                                                          in s.data!.take(
+                                                              sourcePageSize)) ...[
+                                                        const Divider(),
+                                                        Text(
+                                                            '${desktopDate(source.date)} · 运单 ${source.waybill}'),
+                                                        Text(
+                                                            '批号 ${source.batch}   ${_number(source.boxes)} 箱 · ${_number(source.pieces)} 件',
+                                                            style: Theme.of(
+                                                                    context)
+                                                                .textTheme
+                                                                .bodySmall)
+                                                      ],
+                                                      if (offset > 0 ||
+                                                          s.data!.length >
+                                                              sourcePageSize)
+                                                        Wrap(children: [
+                                                          for (final step in [
+                                                            -1,
+                                                            1
+                                                          ])
+                                                            TextButton(
+                                                                onPressed: (step < 0
+                                                                        ? offset >
+                                                                            0
+                                                                        : s.data!.length >
+                                                                            sourcePageSize)
+                                                                    ? () =>
+                                                                        refresh(
+                                                                            () {
+                                                                          offset +=
+                                                                              step * sourcePageSize;
+                                                                          sources =
+                                                                              page();
+                                                                          Scrollable.of(context)
+                                                                              .position
+                                                                              .jumpTo(0);
+                                                                        })
+                                                                    : null,
+                                                                child: Text(
+                                                                    step < 0
+                                                                        ? '上一页'
+                                                                        : '下一页'))
+                                                        ])
+                                                    ]);
+                                              }))
                                 ]))))
               ]);
             }));
-    if (mounted && reverse == true) _open(rank.id);
+    if (mounted && reverse == true) _open(rank.id, rank.name);
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<OutboundPair>>(
-      future: widget.pairs,
+  Widget build(BuildContext context) => FutureBuilder<List<OutboundRank>>(
+      future: _ranks,
       builder: (context, s) {
         if (s.hasError) {
           return Center(
@@ -166,23 +318,23 @@ class _RankingState extends State<DesktopOutboundRanking> {
         if (s.connectionState != ConnectionState.done) {
           return const Center(child: CircularProgressIndicator());
         }
-        final ranks = rankOutbound(s.data!,
-            merchants: _merchants, pieces: _pieces, parent: _parent);
-        final total = ranks.fold<int>(0, (n, r) => n + r.quantity);
-        final productName = _merchants && _parent != null
-            ? s.data!.where((p) => p.code == _parent).firstOrNull?.name
-            : null;
+        final ranks = s.data!;
+        final total = _metric.additive
+            ? ranks.fold<num>(0, (n, r) => n + r.quantity)
+            : ranks.firstOrNull?.quantity ?? 0;
+        final productName = _merchants && _parent != null ? _parentName : null;
         final parentLabel = [
           if (_parent != null) _label(_parent!),
           if (productName != null && productName.isNotEmpty) productName,
           _merchants ? '商家榜' : '产品码榜'
         ].join(' · ');
         final query = _search.text.trim().toLowerCase();
-        final visible = ranks.indexed
+        final visible = (_filter.limit == 0 ? ranks : ranks.take(_filter.limit))
+            .indexed
             .where((e) => query.isNotEmpty
                 ? _label(e.$2.id).toLowerCase().contains(query) ||
                     e.$2.name.toLowerCase().contains(query)
-                : _all || e.$1 < 5)
+                : true)
             .toList();
         final theme = Theme.of(context), c = theme.colorScheme;
         final accent = _merchants ? c.primary : c.tertiary;
@@ -199,10 +351,13 @@ class _RankingState extends State<DesktopOutboundRanking> {
                   final field = TextField(
                       controller: _search,
                       style: theme.textTheme.bodySmall,
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) {
+                        if (_scroll.hasClients) _scroll.jumpTo(0);
+                        setState(() {});
+                      },
                       onSubmitted: (_) {
                         if (_parent == null && visible.isNotEmpty) {
-                          _open(visible.first.$2.id);
+                          _open(visible.first.$2.id, visible.first.$2.name);
                         }
                       },
                       decoration: InputDecoration(
@@ -231,7 +386,10 @@ class _RankingState extends State<DesktopOutboundRanking> {
                       child: Padding(
                           padding: const EdgeInsets.all(3),
                           child: Wrap(children: [
-                            for (final pieces in [false, true])
+                            for (final metric in [
+                              RankMetric.boxes,
+                              RankMetric.pieces
+                            ])
                               TextButton(
                                   style: TextButton.styleFrom(
                                       minimumSize: const Size(0, 32),
@@ -243,119 +401,141 @@ class _RankingState extends State<DesktopOutboundRanking> {
                                           borderRadius:
                                               BorderRadius.circular(7)),
                                       backgroundColor:
-                                          _pieces == pieces ? accent : null,
-                                      foregroundColor: _pieces == pieces
+                                          _metric == metric ? accent : null,
+                                      foregroundColor: _metric == metric
                                           ? (_merchants
                                               ? c.onPrimary
                                               : c.onTertiary)
                                           : c.onSurfaceVariant),
                                   onPressed: () =>
-                                      setState(() => _pieces = pieces),
+                                      _apply(_filter.copy(metric: metric)),
                                   child: Semantics(
-                                      selected: _pieces == pieces,
-                                      child: Text(pieces ? '件数' : '箱数')))
+                                      selected: _metric == metric,
+                                      child: Text(metric.title)))
                           ])));
-                  return ListView.builder(
-                      controller: _scroll,
-                      primary: false,
-                      padding:
-                          EdgeInsets.symmetric(horizontal: inset, vertical: 12),
-                      itemCount: visible.length + 2,
-                      itemBuilder: (row, i) {
-                        if (i == 0) {
-                          return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                  final header = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        RankingTools(
+                            db: widget.database,
+                            filter: _filter,
+                            range: _range,
+                            merchants: widget.merchantsFirst,
+                            detail: _parent != null,
+                            onChange: _apply),
+                        if (_parent != null)
+                          Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
                               children: [
-                                if (_parent != null)
-                                  Wrap(
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      spacing: 8,
-                                      children: [
-                                        TextButton.icon(
-                                            onPressed: () => _open(null),
-                                            icon: const Icon(Icons.arrow_back,
-                                                size: 17),
-                                            label: const Text('总榜')),
-                                        Text(parentLabel,
-                                            style: theme.textTheme.titleMedium)
-                                      ]),
-                                Padding(
-                                    padding:
-                                        const EdgeInsets.fromLTRB(6, 0, 6, 12),
-                                    child: Wrap(
-                                        spacing: 10,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          Text('累计出库',
-                                              style: theme.textTheme.bodySmall
-                                                  ?.copyWith(
-                                                      color:
-                                                          c.onSurfaceVariant)),
-                                          Text('${_number(total)} $_unit',
-                                              style: TextStyle(
-                                                  color: accent,
-                                                  fontSize: 23,
-                                                  height: 1.35,
-                                                  fontWeight: FontWeight.bold)),
-                                          Text(count,
-                                              style: theme.textTheme.bodySmall
-                                                  ?.copyWith(
-                                                      color:
-                                                          c.onSurfaceVariant))
-                                        ])),
-                                if (narrow) ...[
-                                  field,
-                                  const SizedBox(height: 6),
-                                  Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: switcher)
-                                ] else
-                                  Row(children: [
-                                    Expanded(child: field),
-                                    const SizedBox(width: 12),
-                                    switcher
-                                  ]),
-                                const SizedBox(height: 12)
-                              ]);
-                        }
-                        if (i > visible.length) {
-                          if (visible.isEmpty) {
-                            return Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 24),
-                                child: Center(
-                                    child: Text(query.isEmpty
-                                        ? '所选日期暂无出库记录'
-                                        : '没有匹配的结果')));
-                          }
-                          if (query.isNotEmpty || ranks.length <= 5) {
-                            return const SizedBox.shrink();
-                          }
-                          return TextButton.icon(
-                              onPressed: () {
-                                if (_all) _scroll.jumpTo(0);
-                                setState(() => _all = !_all);
-                              },
-                              icon: Icon(
-                                  _all ? Icons.expand_less : Icons.expand_more,
-                                  size: 18),
-                              label: Text(_all ? '收起' : '查看全部 $count'));
-                        }
-                        final (index, r) = visible[i - 1];
-                        return _RankRow(
-                            rank: r,
-                            index: index,
-                            total: total,
-                            maximum: ranks.first.quantity,
-                            accent: accent,
-                            unit: _unit,
-                            narrow: narrow,
-                            action: _parent == null
-                                ? (_) => _open(r.id)
-                                : (context) => _sources(context, r));
-                      });
+                                TextButton.icon(
+                                    onPressed: () => _open(null),
+                                    icon:
+                                        const Icon(Icons.arrow_back, size: 17),
+                                    label: const Text('总榜')),
+                                Text(parentLabel,
+                                    style: theme.textTheme.titleMedium)
+                              ]),
+                        Padding(
+                            padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+                            child: Wrap(
+                                spacing: 10,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                      _metric.additive
+                                          ? '累计出库'
+                                          : '榜首${_metric.label(_merchants)}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                              color: c.onSurfaceVariant)),
+                                  Text('${_number(total)} $_unit',
+                                      style: TextStyle(
+                                          color: accent,
+                                          fontSize: 23,
+                                          height: 1.35,
+                                          fontWeight: FontWeight.bold)),
+                                  Text(count,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: c.onSurfaceVariant))
+                                ])),
+                        if (narrow) ...[
+                          field,
+                          const SizedBox(height: 6),
+                          Align(
+                              alignment: Alignment.centerLeft, child: switcher)
+                        ] else
+                          Row(children: [
+                            Expanded(child: field),
+                            const SizedBox(width: 12),
+                            switcher
+                          ]),
+                        const SizedBox(height: 12)
+                      ]);
+                  final pin = b.maxHeight >= 450 * scale &&
+                      !narrow &&
+                      _parent == null &&
+                      _filter.merchants.isEmpty &&
+                      _filter.codes.isEmpty &&
+                      _filter.batches.isEmpty &&
+                      _filter.minimum == 0 &&
+                      _filter.limit == 0 &&
+                      _metric.additive;
+                  final list = ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context)
+                          .copyWith(scrollbars: false),
+                      child: Scrollbar(
+                          controller: _scroll,
+                          thumbVisibility: true,
+                          thickness: 5,
+                          child: ListView.builder(
+                              controller: _scroll,
+                              primary: false,
+                              padding: EdgeInsets.fromLTRB(inset, 0, inset, 10),
+                              itemCount:
+                                  math.max(visible.length, 1) + (pin ? 0 : 1),
+                              itemBuilder: (row, i) {
+                                if (!pin && i == 0) return header;
+                                if (visible.isEmpty) {
+                                  return Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 24),
+                                      child: Center(
+                                          child: Text(query.isNotEmpty
+                                              ? '没有匹配的结果'
+                                              : _filter.minimum > 0 ||
+                                                      _filter.merchants
+                                                          .isNotEmpty ||
+                                                      _filter
+                                                          .codes.isNotEmpty ||
+                                                      _filter.batches.isNotEmpty
+                                                  ? '没有符合条件的出库记录'
+                                                  : '所选日期暂无出库记录')));
+                                }
+                                final (index, r) = visible[pin ? i : i - 1];
+                                return _RankRow(
+                                    rank: r,
+                                    index: index,
+                                    total: _metric.additive ? total : null,
+                                    maximum: ranks.first.quantity,
+                                    accent: accent,
+                                    unit: _unit,
+                                    narrow: narrow,
+                                    action: _parent == null
+                                        ? (_) => _open(r.id, r.name)
+                                        : (context) => _sources(context, r));
+                              })));
+                  return Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: pin
+                          ? Column(children: [
+                              Padding(
+                                  padding:
+                                      EdgeInsets.symmetric(horizontal: inset),
+                                  child: header),
+                              Expanded(child: list)
+                            ])
+                          : list);
                 })));
       });
 }
@@ -371,7 +551,9 @@ class _RankRow extends StatelessWidget {
       required this.accent,
       required this.action});
   final OutboundRank rank;
-  final int index, total, maximum;
+  final int index;
+  final num maximum;
+  final num? total;
   final String unit;
   final bool narrow;
   final Color accent;
@@ -380,9 +562,13 @@ class _RankRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context), c = theme.colorScheme;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final percent = total == 0
-        ? '0%'
-        : '${(100 * rank.quantity / total).toStringAsFixed(1)}%';
+    final percent = total == null
+        ? null
+        : total == 0
+            ? '0%'
+            : rank.quantity > 0 && rank.quantity * 2000 < total!
+                ? '<0.1%'
+                : '${(100 * rank.quantity / total!).toStringAsFixed(1)}%';
     final number = '${_number(rank.quantity)} $unit';
     final title = Wrap(
         spacing: 8,
@@ -484,18 +670,20 @@ class _RankRow extends StatelessWidget {
                                                               : .75),
                                                       backgroundColor:
                                                           Colors.transparent)))),
-                                      SizedBox(
-                                          width: math.min(
-                                              62 * scale, bounds.maxWidth),
-                                          child: Text(percent,
-                                              textAlign: TextAlign.end,
-                                              style: TextStyle(
-                                                  color: c.onSurfaceVariant,
-                                                  fontSize: 13,
-                                                  height: 1.25,
-                                                  fontFeatures: const [
-                                                    FontFeature.tabularFigures()
-                                                  ])))
+                                      if (percent != null)
+                                        SizedBox(
+                                            width: math.min(
+                                                62 * scale, bounds.maxWidth),
+                                            child: Text(percent,
+                                                textAlign: TextAlign.end,
+                                                style: TextStyle(
+                                                    color: c.onSurfaceVariant,
+                                                    fontSize: 13,
+                                                    height: 1.25,
+                                                    fontFeatures: const [
+                                                      FontFeature
+                                                          .tabularFigures()
+                                                    ])))
                                     ]))
                           ])),
                       if (!narrow) ...[
