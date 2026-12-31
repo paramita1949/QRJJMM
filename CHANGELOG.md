@@ -1,5 +1,9 @@
 # Changelog
 
+## Windows 4.15.1 - 2027-01-01
+
+- JIEMEI MCP 的配置及使用说明复制反馈改用统一桌面通知；保留只读查询及截图复核建单功能。
+
 ## Windows 4.15.0 - 2027-01-01
 
 - Windows AI 设置新增本机 JIEMEI MCP，提供 JSON 和 Codex 配置、只读查询、工作台概览和业务规则。

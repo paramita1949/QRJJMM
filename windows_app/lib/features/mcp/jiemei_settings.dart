@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qrscan_windows/shared/widgets/desktop_notice.dart';
 import 'jiemei_controller.dart';
 import 'jiemei_tools.dart';
 
@@ -9,14 +10,15 @@ class JiemeiSettings extends StatelessWidget {
   final JiemeiController controller;
 
   Future<void> _copy(BuildContext context, String text, bool secret) async {
-    final messenger = ScaffoldMessenger.of(context);
+    String message;
     try {
       await Clipboard.setData(ClipboardData(text: text));
-      messenger.showSnackBar(SnackBar(
-          content:
-              Text(secret ? '已复制含密钥的配置，仅粘贴到本机客户端设置。' : '已复制使用说明，可粘贴给 AI。')));
+      message = secret ? '已复制含密钥的配置，仅粘贴到本机客户端设置。' : '已复制使用说明，可粘贴给 AI。';
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('复制失败，请检查剪贴板。')));
+      message = '复制失败，请检查剪贴板。';
+    }
+    if (context.mounted) {
+      DesktopNotice.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
