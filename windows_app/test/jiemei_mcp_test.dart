@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'package:archive/archive.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:qrscan_windows/features/mcp/jiemei_skills.dart';
+import 'desktop_preferences_test.dart' show MemoryDesktopStore;
 import 'package:image/image.dart' as img;
 import 'package:qrscan_windows/features/orders/ocr/waybill_ocr_models.dart';
 import 'package:qrscan_windows/features/orders/ocr/waybill_photo_ocr_service.dart';
@@ -149,7 +153,8 @@ void main() {
     late JiemeiTools active;
     final c = JiemeiController(
         store,
-        (enabled) => active = JiemeiTools(db,
+        (enabled, skills) => active = JiemeiTools(db,
+            skills: skills,
             workspace: () => {
                   'module': module,
                   'widgets': [
@@ -176,7 +181,12 @@ void main() {
     expect(workspace['widgets'].single['value'], 0);
     expect(workspace['trend'].single['ordersCreated'], 0);
     await c.configure(create: true);
-    expect(active.definitions.length, 8);
+    expect(active.definitions.length, 9);
+    expect((await active.call('skills.get', {}))['skills'].length, 7);
+    expect(
+        (await active.call(
+            'skills.get', {'name': 'jiemei-create-order'}))['instructions'],
+        contains('orders.prepare_create'));
     final before = active;
     final draft = await before.call('orders.prepare_create', order);
     await c.suspend(true);
@@ -205,6 +215,110 @@ void main() {
     expect(await db.select(db.orders).get(), isEmpty);
     expect(await db.select(db.orderItems).get(), isEmpty);
   });
+  test('技能开关只影响目录和导出，保存失败保留原设置', () async {
+    final prefs = MemoryDesktopStore();
+    final catalog = JiemeiSkills(prefs);
+    final c = JiemeiController(
+        _Store(), (_, skills) => throw StateError('unused'),
+        skills: catalog);
+    addTearDown(c.dispose);
+    await c.load();
+    expect(catalog.available(false), hasLength(6));
+    expect(catalog.available(true), hasLength(7));
+    final readOnly = ZipDecoder().decodeBytes(catalog.archive(false));
+    expect(readOnly, hasLength(6));
+    expect(readOnly.findFile('jiemei-create-order/SKILL.md'), isNull);
+    final all = ZipDecoder().decodeBytes(catalog.archive(true));
+    expect(all, hasLength(7));
+    for (final skill in JiemeiSkill.values) {
+      final entry = all.findFile('${skill.id}/SKILL.md')!;
+      final markdown = utf8.decode(entry.content);
+      expect(markdown, startsWith('---\nname: ${skill.id}\ndescription: '));
+      expect(markdown, contains(skill.instructions));
+      expect(markdown, isNot(contains('Bearer')));
+      if (skill != JiemeiSkill.create) {
+        expect(markdown, isNot(contains('orders.commit_create')));
+      }
+    }
+    await c.toggleSkill(JiemeiSkill.inventory, false);
+    final restored = JiemeiSkills(prefs);
+    await restored.load();
+    expect(restored.enabled(JiemeiSkill.inventory), false);
+    expect(ZipDecoder().decodeBytes(restored.archive(false)), hasLength(5));
+    prefs.failWrite = true;
+    await c.toggleSkill(JiemeiSkill.inventory, true);
+    expect(c.skillError, isNotNull);
+    expect(catalog.enabled(JiemeiSkill.inventory), false);
+    prefs.failWrite = false;
+    await c.toggleSkill(JiemeiSkill.inventory, true);
+    expect(c.skillError, isNull);
+    expect(catalog.enabled(JiemeiSkill.inventory), true);
+  });
+
+  test('商家榜和产品榜沿用实际出库日期及订单包装，按单去重', () async {
+    final oid = await db.into(db.orders).insert(OrdersCompanion.insert(
+        waybillNo: 'W2',
+        merchantName: '商家乙',
+        orderDate: DateTime(2026, 11),
+        status: const Value(OrderStatus.done)));
+    final product = await db.select(db.products).getSingle();
+    await db.into(db.orderItems).insert(OrderItemsCompanion.insert(
+        orderId: oid,
+        productId: product.id,
+        batchId: batch,
+        boxes: 8,
+        boxesPerBoard: 20,
+        piecesPerBox: 24));
+    for (final count in [3, 5]) {
+      await StockDao(db).addMovement(
+          batchId: batch,
+          movementDate: DateTime(2026, 12, 31, 23, 59),
+          type: StockMovementType.orderOut,
+          boxes: count,
+          orderId: Value(oid));
+    }
+    const query = {
+      'start': '2026-12-31',
+      'groupBy': 'merchant',
+      'merchant': '商家乙'
+    };
+    for (final pair in {
+      'boxes': 8,
+      'pieces': 192,
+      'days': 1,
+      'orders': 1,
+      'coverage': 1,
+      'average': 8
+    }.entries) {
+      final result =
+          await tools.call('reports.query', {...query, 'metric': pair.key});
+      expect(result['rows'].single['merchantName'], '商家乙');
+      expect(result['rows'].single['quantity'], pair.value);
+    }
+    final result =
+        await tools.call('reports.query', {...query, 'groupBy': 'product'});
+    expect(result['rows'].single['productCode'], 'P001');
+    expect(result['rows'].single['quantity'], 8);
+    expect((await tools.call('reports.query', {...query, 'offset': 1}))['rows'],
+        isEmpty);
+    expect(
+        (await tools
+            .call('reports.query', {...query, 'start': '2026-11-01'}))['total'],
+        0);
+    expect(
+        (await tools
+            .call('reports.query', {'start': '2026-12-31'}))['totalBoxes'],
+        15);
+    for (final invalid in [
+      {'metric': 'bad'},
+      {'groupBy': 'bad'},
+      {'groupBy': 'batch'}
+    ]) {
+      await expectLater(tools.call('reports.query', {...query, ...invalid}),
+          throwsFormatException);
+    }
+  });
+
   test('确认期间禁止二次提交，切换资料后原确认失效', () async {
     final pending = Completer<bool>();
     final api = JiemeiTools(db,
@@ -257,7 +371,44 @@ void main() {
             params: {'protocolVersion': '2025-06-18'}))['serverInfo']['name'],
         'JIEMEI');
     await rpc('notifications/initialized', status: 202);
-    expect((await rpc('tools/list'))['tools'].length, 5);
+    final init =
+        await rpc('initialize', params: {'protocolVersion': '2025-11-25'});
+    expect(init['capabilities'], contains('prompts'));
+    final prompts = (await rpc('prompts/list'))['prompts'] as List;
+    expect(prompts, hasLength(6));
+    expect(
+        prompts.map((e) => e['name']), isNot(contains('jiemei-create-order')));
+    final prompt =
+        await rpc('prompts/get', params: {'name': 'jiemei-inventory'});
+    final message = prompt['messages'].single;
+    expect(message['role'], 'user');
+    expect(message['content']['text'], contains('inventory.query'));
+    expect(message['content']['text'], isNot(contains(token)));
+    expect(await rpc('prompts/get', params: {'name': 'jiemei-create-order'}),
+        isNull);
+    expect(
+        await rpc('prompts/get', params: {
+          'name': 'jiemei-inventory',
+          'arguments': {'sql': 'x'}
+        }),
+        isNull);
+    await api.skills.setEnabled(JiemeiSkill.inventory, false);
+    expect((await rpc('prompts/list'))['prompts'], hasLength(5));
+    expect(
+        await rpc('prompts/get', params: {'name': 'jiemei-inventory'}), isNull);
+    await expectLater(api.call('skills.get', {'name': 'jiemei-inventory'}),
+        throwsFormatException);
+    final readNames = (await rpc('tools/list'))['tools'].map((e) => e['name']);
+    expect(
+        readNames,
+        unorderedEquals([
+          'system.get_context',
+          'workspace.get_context',
+          'inventory.query',
+          'orders.query',
+          'reports.query',
+          'skills.get'
+        ]));
     expect((await rpc('resources/list'))['resources'].length, 2);
     expect(
         (await rpc('tools/call', params: {

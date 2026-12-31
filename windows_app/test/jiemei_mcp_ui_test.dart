@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'desktop_ui_capture.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qrscan_windows/features/license/windows_credentials.dart';
 import 'package:qrscan_windows/features/mcp/jiemei_controller.dart';
@@ -16,7 +18,7 @@ class _Config extends FileAiConfigStore {
 class _Running extends JiemeiController {
   _Running()
       : super(WindowsCredentials(target: 'unused'),
-            (_) => throw StateError('test')) {
+            (_, skills) => throw StateError('test')) {
     enabled = true;
   }
   @override
@@ -26,6 +28,67 @@ class _Running extends JiemeiController {
 }
 
 void main() {
+  setUpAll(loadCaptureFonts);
+  testWidgets('技能卡片：展开、复制、隐藏、窄窗和建单权限', (t) async {
+    final c = _Running();
+    addTearDown(() {
+      t.view.resetPhysicalSize();
+      t.view.resetDevicePixelRatio();
+      c.dispose();
+      t.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+    String? copied;
+    t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (method) async {
+      if (method.method == 'Clipboard.setData') {
+        copied = method.arguments['text'];
+      }
+      return null;
+    });
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(800, 768);
+    await t.pumpWidget(captureUi(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: desktopCaptureTheme,
+        home: Scaffold(
+            body: Center(
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: SingleChildScrollView(
+                        child: JiemeiSkillSettings(c))))))));
+    await t.pumpAndSettle();
+    await captureDesktopUi(t, 'skills');
+    expect(find.text('导出技能包（6）'), findsOneWidget);
+    final locked = find.byKey(const ValueKey('skill-jiemei-create-order'));
+    expect(t.widget<Switch>(locked).onChanged, isNull);
+    final toggle = find.byKey(const ValueKey('skill-jiemei-inventory'));
+    await t.tap(find.text('库存分析'));
+    await t.pumpAndSettle();
+    expect(find.text('复制技能指令'), findsOneWidget);
+    await t.tap(find.text('复制技能指令'));
+    await t.pumpAndSettle();
+    expect(copied, contains('inventory.query'));
+    expect(copied, isNot(contains('Bearer')));
+    expect(find.byKey(const ValueKey('desktop-notice')), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.tap(toggle);
+    await t.pumpAndSettle();
+    expect(t.widget<Switch>(toggle).value, false);
+    expect(find.text('导出技能包（5）'), findsOneWidget);
+    t.view.physicalSize = const Size(410, 600);
+    await t.pumpAndSettle();
+    expect(find.text('复制技能指令'), findsOneWidget);
+    expect(t.widget<Switch>(toggle).value, false);
+    await t.tap(find.text('库存分析'));
+    await t.pumpAndSettle();
+    expect(find.text('复制技能指令'), findsNothing);
+    await t.ensureVisible(locked);
+    await t.pumpAndSettle();
+    expect(locked.hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('AI 设置面板随实际内容宽度换列和按钮换行', (t) async {
     final c = _Running();
     addTearDown(() {
@@ -35,7 +98,7 @@ void main() {
     });
     t.view.devicePixelRatio = 1;
     final store = _Config();
-    for (final width in [800, 1024, 1366, 1440, 1920]) {
+    for (final width in [800, 968, 969, 1024, 1099, 1100, 1366, 1440, 1920]) {
       for (final height in [600, 768]) {
         for (final scale in [1.0, 1.25, 1.5]) {
           t.view.physicalSize = Size(width.toDouble(), height.toDouble());
@@ -59,6 +122,15 @@ void main() {
           expect(rect.width,
               (content >= 860 ? content - 336 : content).clamp(0, 640));
           expect(rect.left >= nav, true);
+          final skills = find.byKey(const ValueKey('jiemei-skills'));
+          await t.ensureVisible(skills);
+          await t.pumpAndSettle();
+          final skillRect = t.getRect(skills);
+          expect(skillRect.width, rect.width);
+          expect(skillRect.left, rect.left);
+          expect(skillRect.right, lessThanOrEqualTo(width - 16));
+          debugPrint('SKILLS $width x $height @$scale: $skillRect');
+          expect(find.text('智能建单'), findsOneWidget);
           expect(find.text('复制给 AI'), findsOneWidget);
           expect(t.takeException(), isNull);
           debugPrint('MCP $width x $height @$scale: $rect');

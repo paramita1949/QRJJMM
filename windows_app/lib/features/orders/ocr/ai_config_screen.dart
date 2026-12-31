@@ -655,6 +655,8 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
                   if (widget.mcp != null) ...[
                     const SizedBox(height: 16),
                     JiemeiSettings(widget.mcp!),
+                    const SizedBox(height: 16),
+                    JiemeiSkillSettings(widget.mcp!),
                   ],
                 ]));
         return Form(

@@ -5,12 +5,34 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../license/windows_credentials.dart';
 import 'jiemei_server.dart';
+import 'jiemei_skills.dart';
 import 'jiemei_tools.dart';
 
 class JiemeiController extends ChangeNotifier {
-  JiemeiController(this.store, this.createTools, {this.port = 17689});
+  JiemeiController(this.store, this.createTools,
+      {this.port = 17689, JiemeiSkills? skills})
+      : skills = skills ?? JiemeiSkills();
+  final JiemeiSkills skills;
+  bool savingSkill = false;
+  String? skillError;
+
+  Future<void> toggleSkill(JiemeiSkill skill, bool enabled) async {
+    if (_disposed || savingSkill || busy) return;
+    savingSkill = true;
+    skillError = null;
+    notifyListeners();
+    try {
+      await skills.setEnabled(skill, enabled);
+    } catch (_) {
+      skillError = '技能设置保存失败，已保留原设置。请重试。';
+    } finally {
+      savingSkill = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   final LicenseCredentialStore store;
-  final JiemeiTools Function(bool canCreate) createTools;
+  final JiemeiTools Function(bool canCreate, JiemeiSkills skills) createTools;
   final int port;
   JiemeiServer? _server;
   bool enabled = false, allowCreate = false, busy = false;
@@ -36,9 +58,16 @@ class JiemeiController extends ChangeNotifier {
       '[mcp_servers.JIEMEI]\nurl = "$url"\nhttp_headers = { Authorization = "Bearer $_token" }\ntool_timeout_sec = 120';
   String get prompt =>
       '请使用本机已配置的 JIEMEI MCP（$url），先调用 system.get_context 验证连接，再按需查询库存、订单、出库和工作台。'
-      '如需截图建单，先核对识别结果和箱数，再调用 orders.prepare_create；仅在我要求建单时调用 orders.commit_create，等待我在洁美电脑端确认并回读结果。';
+      '调用 skills.get 查看技能目录，再传 name 读取需要的技能步骤。只按我的要求执行，建单前须在洁美电脑端复核。';
 
-  Future<void> load() {
+  Future<void> load() async {
+    busy = true;
+    try {
+      await skills.load();
+    } catch (_) {
+      skillError = '读取技能偏好失败，当前使用默认设置。';
+    }
+    if (_disposed) return;
     try {
       final raw = store.read();
       if (raw != null) {
@@ -104,7 +133,7 @@ class JiemeiController extends ChangeNotifier {
         }
         error = null;
         final server = await JiemeiServer.start(
-            createTools(allowCreate), _token,
+            createTools(allowCreate, skills), _token,
             port: port);
         if (_disposed || revision != _generation) {
           await server.stop();

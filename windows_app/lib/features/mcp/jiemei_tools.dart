@@ -10,6 +10,9 @@ import 'package:qrscan_windows/data/daos/product_dao.dart';
 import 'package:qrscan_windows/data/daos/stock_dao.dart';
 import 'package:qrscan_windows/shared/camera/ai_ocr_image_preparer.dart';
 import '../desktop/desktop_daily_report.dart';
+import '../desktop/outbound_filters.dart';
+import '../desktop/outbound_ranking_data.dart';
+import 'jiemei_skills.dart';
 import '../desktop/desktop_data.dart';
 import '../orders/ocr/configured_waybill_ocr_service.dart';
 import '../orders/ocr/waybill_ocr_matcher.dart';
@@ -90,7 +93,13 @@ class JiemeiTools {
       {required this.workspace,
       required this.confirm,
       this.canCreate = false,
-      this.ocr});
+      JiemeiSkills? skills,
+      this.ocr})
+      : skills = skills ?? JiemeiSkills();
+  final JiemeiSkills skills;
+  List<JiemeiSkill> get availableSkills => skills.available(canCreate);
+  JiemeiSkill? findSkill(String name) =>
+      availableSkills.where((s) => s.id == name).firstOrNull;
   final AppDatabase db;
   final Json Function() workspace;
   final Future<bool> Function(Json draft) confirm;
@@ -128,6 +137,10 @@ class JiemeiTools {
           }
         };
     return [
+      tool(
+          'skills.get',
+          '查看 JIEMEI 已开启的业务技能。省略 name 列出目录，传技能名获取步骤，再按用户意图调用相应工具。',
+          {'name': _text}),
       tool('system.get_context', '读取洁美版本、权限与今日概览', {}),
       tool('workspace.get_context', '当前工作台、筛选、组件和概览数据', {}),
       tool('inventory.query', '按产品编号、实际批号或日期批号查询库存、占用、可用箱数。',
@@ -146,8 +159,21 @@ class JiemeiTools {
       }),
       tool(
           'reports.query',
-          '按实际出库流水日期汇总（默认今天）。start、end 为 YYYY-MM-DD，含首尾，单日仅传 start。',
-          {..._page, ..._range}),
+          '订单出库按流水日期汇总，默认今天。start、end 为 YYYY-MM-DD，含首尾。默认按批次汇总箱数；按商家或产品排行可选指标及商家、产品码精确筛选。',
+          {
+            ..._page,
+            ..._range,
+            'groupBy': {
+              ..._text,
+              'enum': ['batch', 'merchant', 'product']
+            },
+            'metric': {
+              ..._text,
+              'enum': RankMetric.values.map((m) => m.name).toList()
+            },
+            'merchant': _text,
+            'productCode': _text
+          }),
       if (canCreate) ...[
         tool(
             'documents.recognize_order',
@@ -212,6 +238,15 @@ class JiemeiTools {
       range = DateTimeRange(start: start, end: end);
     }
     switch (name) {
+      case 'skills.get':
+        if (args['name'] == null) {
+          return {
+            'skills': [for (final skill in availableSkills) skill.summary]
+          };
+        }
+        final skill = findSkill(args['name']);
+        if (skill == null) throw const FormatException('技能未启用或不存在');
+        return {...skill.summary, 'instructions': skill.instructions};
       case 'system.get_context':
       case 'workspace.get_context':
         final isWorkspace = name == 'workspace.get_context';
@@ -339,6 +374,43 @@ class JiemeiTools {
         };
       case 'reports.query':
         final now = DateTime.now();
+        final group = args['groupBy'] ?? 'batch';
+        if (group != 'batch') {
+          final merchants = group == 'merchant';
+          final metric = RankMetric.values.byName(args['metric'] ?? 'boxes');
+          final ranks = await loadOutboundRanks(
+              db, range ?? DateTimeRange(start: now, end: now),
+              merchants: merchants,
+              filter: RankFilter(metric: metric, merchants: {
+                if (args['merchant'] != null) args['merchant'].trim()
+              }, codes: {
+                if (args['productCode'] != null) args['productCode'].trim()
+              }));
+          return {
+            'start': dayText(range?.start ?? now),
+            'end': dayText(range?.end ?? now),
+            'groupBy': group,
+            'metric': metric.name,
+            'unit': metric.suffix(merchants),
+            'total': ranks.length,
+            'offset': offset,
+            'rows': [
+              for (final r in ranks.skip(offset).take(limit))
+                {
+                  if (merchants)
+                    'merchantName': r.id
+                  else ...{'productCode': r.id, 'productName': r.name},
+                  'quantity': r.quantity
+                }
+            ]
+          };
+        }
+        if (args['merchant'] != null ||
+            args['productCode'] != null ||
+            (args['metric'] ?? 'boxes') != 'boxes') {
+          throw const FormatException(
+              '指定筛选或其他指标时请使用 groupBy=merchant 或 product');
+        }
         final rows = await watchDesktopDailyReport(db, now, range: range).first;
         return {
           'start': dayText(range?.start ?? now),

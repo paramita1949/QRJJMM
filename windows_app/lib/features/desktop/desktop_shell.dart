@@ -6,6 +6,7 @@ import '../license/windows_credentials.dart';
 import '../license/workers_license_gate.dart';
 import '../mcp/jiemei_controller.dart';
 import '../mcp/jiemei_settings.dart';
+import '../mcp/jiemei_skills.dart';
 import '../mcp/jiemei_tools.dart';
 
 import 'package:flutter/material.dart';
@@ -127,13 +128,16 @@ class _DesktopShellState extends State<DesktopShell> {
     final key = sha256.convert(utf8.encode(path.toLowerCase()));
     final controller = JiemeiController(
       WindowsCredentials(target: 'JiemeiQR/MCP/$key'),
-      (create) => JiemeiTools(widget.database,
-          workspace: _mcpWorkspace, canCreate: create, confirm: (draft) async {
+      (create, skills) => JiemeiTools(widget.database,
+          skills: skills,
+          workspace: _mcpWorkspace,
+          canCreate: create, confirm: (draft) async {
         if (!mounted || !_licensed || _importing || _workspaces!.saving) {
           return false;
         }
         return confirmJiemeiOrder(context, draft, cancel: _cancelReview);
       }),
+      skills: JiemeiSkills(_preferences!.store),
     );
     setState(() => _mcp = controller);
     if (!_licensed || _importing) await _syncMcp();
