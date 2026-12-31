@@ -1,5 +1,7 @@
 import 'package:qrscan_windows/shared/widgets/desktop_notice.dart';
 import 'dart:async';
+import '../../mcp/jiemei_controller.dart';
+import '../../mcp/jiemei_settings.dart';
 import '../../desktop/desktop_feedback.dart';
 
 import 'package:flutter/material.dart';
@@ -12,10 +14,12 @@ class AiConfigScreen extends StatefulWidget {
     super.key,
     this.configStore = const FileAiConfigStore(),
     this.desktop = false,
+    this.mcp,
   });
 
   final FileAiConfigStore configStore;
   final bool desktop;
+  final JiemeiController? mcp;
 
   @override
   State<AiConfigScreen> createState() => _AiConfigScreenState();
@@ -611,7 +615,7 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
           const SizedBox(height: 16),
           const Text('合法配置自动保存。魔搭支持空模型；识别前仍需填写有效密钥和模型。'),
         ]);
-        final fields = panel('接口与模型 · ${_providerMeta(_provider).name}', [
+        final model = panel('接口与模型 · ${_providerMeta(_provider).name}', [
           Text(
               _isSelectedProviderConfigured
                   ? '凭据已填写 · 尚未验证远端连接'
@@ -642,6 +646,17 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
                         ? DesktopFeedbackKind.error
                         : DesktopFeedbackKind.success)),
         ]);
+        final fields = ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  model,
+                  if (widget.mcp != null) ...[
+                    const SizedBox(height: 16),
+                    JiemeiSettings(widget.mcp!),
+                  ],
+                ]));
         return Form(
             key: _formKey,
             child: Padding(

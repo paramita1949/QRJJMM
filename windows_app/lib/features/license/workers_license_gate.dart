@@ -4,6 +4,15 @@ import 'package:flutter/material.dart';
 
 import 'workers_license_client.dart';
 
+class DesktopLicenseAccess extends InheritedWidget {
+  const DesktopLicenseAccess(
+      {required this.active, required super.child, super.key});
+  final bool active;
+  @override
+  bool updateShouldNotify(DesktopLicenseAccess oldWidget) =>
+      active != oldWidget.active;
+}
+
 /// Keeps the existing warehouse screens behind the Workers activation gate.
 class WorkersLicenseGate extends StatefulWidget {
   const WorkersLicenseGate({
@@ -263,7 +272,10 @@ class _WorkersLicenseGateState extends State<WorkersLicenseGate>
           offstage: license == null,
           child: ExcludeFocus(
             excluding: license == null,
-            child: TickerMode(enabled: license != null, child: widget.child),
+            child: DesktopLicenseAccess(
+              active: license != null,
+              child: TickerMode(enabled: license != null, child: widget.child),
+            ),
           ),
         ),
       if (license == null) activation,

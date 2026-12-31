@@ -179,9 +179,10 @@ void main() {
         of: find.byKey(const ValueKey('new-order-product')),
         matching: find.byType(TextField));
     await t.ensureVisible(productInput);
+    await t.tap(productInput);
     await t.enterText(productInput, 'P');
     await t.pumpAndSettle();
-    await t.tap(find.text('P · 桌面测试品').last);
+    await t.tap(find.widgetWithText(MenuItemButton, 'P').hitTestable());
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('new-order-batch-row-1')));
     await t.pumpAndSettle();

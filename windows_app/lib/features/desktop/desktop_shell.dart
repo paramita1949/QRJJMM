@@ -1,5 +1,12 @@
 import 'package:qrscan_windows/shared/widgets/desktop_notice.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+import '../license/windows_credentials.dart';
+import '../license/workers_license_gate.dart';
+import '../mcp/jiemei_controller.dart';
+import '../mcp/jiemei_settings.dart';
+import '../mcp/jiemei_tools.dart';
 
 import 'package:flutter/material.dart';
 import 'package:qrscan_windows/data/app_database.dart';
@@ -70,6 +77,69 @@ const _modules = <String, (String, IconData)>{
 };
 
 class _DesktopShellState extends State<DesktopShell> {
+  JiemeiController? _mcp;
+  bool _licensed = false;
+  final _cancelReview = ValueNotifier<int>(0);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final access =
+        context.dependOnInheritedWidgetOfExactType<DesktopLicenseAccess>();
+    if (access == null || _licensed == access.active) return;
+    _licensed = access.active;
+    unawaited(_syncMcp());
+  }
+
+  Future<void> _syncMcp() {
+    if (!_licensed || _importing) _cancelReview.value++;
+    return _mcp?.suspend(!_licensed || _importing) ?? Future.value();
+  }
+
+  Json _mcpWorkspace() {
+    final entry = _workspaces!.active;
+    final t = entry.task;
+    Json? dates(DateTimeRange? r) =>
+        r == null ? null : {'start': dayText(r.start), 'end': dayText(r.end)};
+    return {
+      'id': entry.id,
+      'title': entry.title,
+      'module': t.module,
+      'selectedOrderId': t.selectedOrderId,
+      'orderQuery': t.orderQuery,
+      'orderStatus': t.orderStatus,
+      'orderDateBasis': t.orderCreatedDate ? 'createdAt' : 'orderDate',
+      'orderDates': dates(t.dateRange),
+      'inventoryQuery': t.inventoryQuery,
+      'inventoryDates': dates(t.inventoryRange),
+      'calendarDates': dates(t.calendarDateRange),
+      'overviewRange': t.overviewDateRange,
+      'widgets': [
+        for (final w in entry.layout.widgets)
+          {'id': w.id, 'type': w.type, 'title': w.title, 'period': w.period}
+      ]
+    };
+  }
+
+  Future<void> _initMcp() async {
+    final path = await _resolvePath();
+    if (!mounted) return;
+    final key = sha256.convert(utf8.encode(path.toLowerCase()));
+    final controller = JiemeiController(
+      WindowsCredentials(target: 'JiemeiQR/MCP/$key'),
+      (create) => JiemeiTools(widget.database,
+          workspace: _mcpWorkspace, canCreate: create, confirm: (draft) async {
+        if (!mounted || !_licensed || _importing || _workspaces!.saving) {
+          return false;
+        }
+        return confirmJiemeiOrder(context, draft, cancel: _cancelReview);
+      }),
+    );
+    setState(() => _mcp = controller);
+    if (!_licensed || _importing) await _syncMcp();
+    if (mounted) await controller.load();
+  }
+
   DesktopPreferences? _preferences;
   DesktopWorkspaceCollection? _workspaces;
   DesktopWorkspace? get _workspace => _workspaces?.active.layout;
@@ -152,6 +222,11 @@ class _DesktopShellState extends State<DesktopShell> {
         _ownWorkspaces = widget.workspaces == null;
         _loadError = null;
       });
+      if (mounted &&
+          context.getInheritedWidgetOfExactType<DesktopLicenseAccess>() !=
+              null) {
+        await _initMcp();
+      }
     } catch (_) {
       if (mounted) setState(() => _loadError = '工作台设置无法加载，请重试。');
     }
@@ -170,11 +245,14 @@ class _DesktopShellState extends State<DesktopShell> {
     if (oldWidget.database != widget.database ||
         oldWidget.refreshToken != widget.refreshToken) {
       _workspaces?.invalidateDatabase();
+      unawaited(_syncMcp());
     }
   }
 
   @override
   void dispose() {
+    _mcp?.dispose();
+    _cancelReview.dispose();
     _settingsFocus.dispose();
     _settingsFirstFocus.dispose();
     widget.updateController?.removeListener(_updateChanged);
@@ -783,7 +861,7 @@ class _DesktopShellState extends State<DesktopShell> {
               });
             });
       case 'ai':
-        return const AiConfigScreen(desktop: true);
+        return AiConfigScreen(desktop: true, mcp: _mcp);
       case 'qr':
         return DesktopQrWorkspace(
             database: widget.database,
@@ -949,9 +1027,13 @@ class _DesktopShellState extends State<DesktopShell> {
     setState(() => _importing = true);
     await WidgetsBinding.instance.endOfFrame;
     try {
+      await _syncMcp();
       await widget.onPrepareImport();
     } catch (_) {
-      if (mounted) setState(() => _importing = false);
+      if (mounted) {
+        setState(() => _importing = false);
+        await _syncMcp();
+      }
       rethrow;
     }
   }
@@ -964,6 +1046,8 @@ class _DesktopShellState extends State<DesktopShell> {
         _workspaces!.invalidateDatabase();
         _revision++;
       });
+      await WidgetsBinding.instance.endOfFrame;
+      if (mounted) await _syncMcp();
     }
   }
 
