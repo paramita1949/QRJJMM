@@ -353,6 +353,10 @@ void main() {
     final token = jsonDecode(store.value!)['token'];
     expect(c.allowCreate, false);
     expect(c.prompt, isNot(contains(token)));
+    expect(c.prompt, contains(c.url!));
+    expect(c.prompt, contains('Streamable HTTP'));
+    expect(c.prompt, contains('Bearer <JIEMEI_TOKEN>'));
+    expect(c.prompt, contains('system.get_context'));
     expect(c.codexConfig, contains('Bearer $token'));
     expect(jsonDecode(c.jsonConfig)['mcpServers']['JIEMEI']['url'], c.url);
     module = 'inventory';

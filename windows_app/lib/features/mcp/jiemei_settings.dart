@@ -12,7 +12,7 @@ Future<void> _copy(BuildContext context, String text, bool secret) async {
   String message;
   try {
     await Clipboard.setData(ClipboardData(text: text));
-    message = secret ? '已复制含密钥的配置，仅粘贴到本机客户端设置。' : '已复制使用说明，可粘贴给 AI。';
+    message = secret ? '已复制含密钥的配置，仅粘贴到本机客户端设置。' : '已复制，不含密钥，可粘贴给 AI。';
   } catch (_) {
     message = '复制失败，请检查剪贴板。';
   }
@@ -140,15 +140,18 @@ class JiemeiSettings extends StatelessWidget {
                     const Divider(height: 28),
                     Text('客户端配置', style: theme.textTheme.titleSmall),
                     const SizedBox(height: 6),
-                    const Text('复制一种配置，粘贴到本机 AI 客户端的 MCP 设置并连接。配置含密钥，请勿发到聊天中。'),
+                    const Text('给 AI 的配置不含密钥。JSON 和 TOML 含密钥，仅用于本机客户端设置。'),
                     const SizedBox(height: 12),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       FilledButton.tonal(
                           onPressed: () => _copy(context, c.jsonConfig, true),
                           child: const Text('复制 JSON')),
                       OutlinedButton(
+                          onPressed: () => _copy(context, c.prompt, false),
+                          child: const Text('复制 MCP 配置给AI')),
+                      OutlinedButton(
                           onPressed: () => _copy(context, c.codexConfig, true),
-                          child: const Text('复制 Codex 配置')),
+                          child: const Text('复制 TOML')),
                       TextButton(
                           onPressed: () async {
                             final ok = await showDialog<bool>(
@@ -173,14 +176,6 @@ class JiemeiSettings extends StatelessWidget {
                           },
                           child: const Text('重置密钥'))
                     ]),
-                    const Divider(height: 28),
-                    const Text('连接时自动发送已启用的技能。若客户端需要使用说明，可单独复制给 AI。'),
-                    Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                            onPressed: () => _copy(context, c.prompt, false),
-                            icon: const Icon(Icons.copy_outlined, size: 16),
-                            label: const Text('复制给 AI')))
                   ]
                 ]));
       });

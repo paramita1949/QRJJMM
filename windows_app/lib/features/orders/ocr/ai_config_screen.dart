@@ -2,7 +2,6 @@ import 'package:qrscan_windows/shared/widgets/desktop_notice.dart';
 import 'dart:async';
 import '../../mcp/jiemei_controller.dart';
 import '../../mcp/jiemei_settings.dart';
-import '../../desktop/desktop_feedback.dart';
 
 import 'package:flutter/material.dart';
 import 'package:qrscan_windows/features/orders/ocr/ai_config_store.dart';
@@ -58,7 +57,13 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
       _paddleOcrTokenController,
       _paddleOcrModelController,
     ]) {
-      controller.addListener(_scheduleAutoSave);
+      // A caret move also notifies the controller. Only text edits are drafts.
+      var previous = controller.text;
+      controller.addListener(() {
+        if (controller.text == previous) return;
+        previous = controller.text;
+        _scheduleAutoSave();
+      });
     }
     _loadFuture = _load();
   }
@@ -326,7 +331,6 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
     setState(() {
       _provider = provider;
       _showNativeKey = false;
-      _showPresets = false;
     });
     _scheduleAutoSave();
   }
@@ -370,7 +374,7 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
     } catch (_) {
       if (mounted && revision == _saveRevision) {
         setState(() {
-          _desktopMessage = '保存失败，当前输入仍保留。请检查数据目录权限后重试';
+          _desktopMessage = '当前输入已保留，请检查数据目录权限后重试。';
           _desktopFailed = true;
         });
       }
@@ -489,7 +493,10 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
     if (!_autoSaveReady) return;
     if (widget.desktop) {
       _saveRevision++;
-      setState(() => _desktopMessage = null);
+      setState(() {
+        _desktopMessage = null;
+        _desktopFailed = false;
+      });
     }
     _autoSaveTimer?.cancel();
     if (_selectedConfigError() != null) {
@@ -514,7 +521,7 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
     }).catchError((_) {
       if (mounted && revision == _saveRevision) {
         setState(() {
-          _desktopMessage = '自动保存失败，输入保留；请重试保存';
+          _desktopMessage = '当前输入已保留，请点击「立即保存」重试。';
           _desktopFailed = true;
         });
       }
@@ -554,7 +561,6 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
     ]);
   }
 
-  bool _showPresets = false;
   Widget _desktopBody(BuildContext context) {
     final mcp = widget.mcp;
     final recognition = FutureBuilder<void>(
@@ -577,13 +583,7 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
                 final model = _modelControllerByProvider(_provider);
                 final active = model.text.trim();
                 final presets = _presetsByProvider(_provider).toSet().toList()
-                  ..sort((a, b) => a == b
-                      ? 0
-                      : a == active
-                          ? -1
-                          : b == active
-                              ? 1
-                              : a.compareTo(b));
+                  ..sort();
                 final saved = presets.contains(active);
                 final error = _selectedConfigError();
                 final selection = AiSettingsPanel('识别服务', [
@@ -641,93 +641,74 @@ class _AiConfigScreenState extends State<AiConfigScreen> {
                         '${_providerMeta(_provider).name} · 接口与模型',
                         key: const ValueKey('ai-model'),
                         [
-                          Text(
-                              _isSelectedProviderConfigured
-                                  ? '凭据已填写，尚未验证连接。'
-                                  : '识别前请填写凭据和模型 ID。',
-                              style: theme.textTheme.bodySmall),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 4),
                           _nativeProviderFields(),
                           const SizedBox(height: 8),
-                          Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              spacing: 8,
-                              runSpacing: 4,
-                              children: [
-                                TextButton.icon(
-                                    onPressed: presets.isEmpty
-                                        ? null
-                                        : () => setState(
-                                            () => _showPresets = !_showPresets),
-                                    icon: Icon(
-                                        _showPresets
-                                            ? Icons.expand_less
-                                            : Icons.expand_more,
-                                        size: 18),
-                                    label: Text('收藏模型（${presets.length}）')),
-                                TextButton.icon(
-                                    onPressed: active.isEmpty || saved
-                                        ? null
-                                        : () =>
-                                            _addModelPreset(_provider, active),
-                                    icon: Icon(
-                                        saved ? Icons.star : Icons.star_border,
-                                        size: 18),
-                                    label: Text(saved ? '已收藏' : '收藏当前模型'))
-                              ]),
-                          if (_showPresets)
-                            for (final item in presets)
-                              Row(children: [
-                                Expanded(
-                                    child: TextButton.icon(
-                                        style: TextButton.styleFrom(
-                                            alignment: Alignment.centerLeft,
-                                            foregroundColor: item == active
-                                                ? theme.colorScheme.primary
-                                                : theme.colorScheme.onSurface),
-                                        onPressed: () =>
-                                            _applyModelPreset(model, item),
-                                        icon: Icon(
-                                            item == active
-                                                ? Icons.check_circle
-                                                : Icons.circle_outlined,
-                                            size: 16),
-                                        label: Text(item))),
-                                IconButton(
-                                    tooltip: '移出收藏',
-                                    onPressed: () =>
-                                        _deleteModelPreset(_provider, item),
-                                    icon: const Icon(Icons.star, size: 18))
-                              ]),
+                          Row(children: [
+                            Expanded(
+                                child: Text('收藏模型（${presets.length}）',
+                                    style: theme.textTheme.titleSmall)),
+                            TextButton.icon(
+                                onPressed: active.isEmpty || saved
+                                    ? null
+                                    : () => _addModelPreset(_provider, active),
+                                icon: Icon(
+                                    saved ? Icons.star : Icons.star_border,
+                                    size: 18),
+                                label: Text(saved ? '已收藏' : '收藏当前模型'))
+                          ]),
+                          for (final item in presets)
+                            Row(children: [
+                              Expanded(
+                                  child: TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                          alignment: Alignment.centerLeft,
+                                          foregroundColor: item == active
+                                              ? theme.colorScheme.primary
+                                              : theme.colorScheme.onSurface),
+                                      onPressed: () =>
+                                          _applyModelPreset(model, item),
+                                      icon: Icon(
+                                          item == active
+                                              ? Icons.check_circle
+                                              : Icons.circle_outlined,
+                                          size: 16),
+                                      label: Text(item))),
+                              IconButton(
+                                  tooltip: '移出收藏',
+                                  onPressed: () =>
+                                      _deleteModelPreset(_provider, item),
+                                  icon: const Icon(Icons.star, size: 18))
+                            ]),
                           const Divider(height: 20),
-                          if (error != null)
-                            Text(error,
-                                style:
-                                    TextStyle(color: theme.colorScheme.error)),
-                          Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                if (_desktopMessage != null)
-                                  DesktopFeedback(
-                                      message: _desktopMessage!,
-                                      kind: _desktopFailed
-                                          ? DesktopFeedbackKind.error
-                                          : DesktopFeedbackKind.success)
-                                else
-                                  Text('有效配置自动保存',
-                                      style: theme.textTheme.bodySmall),
-                                FilledButton.icon(
-                                    onPressed: _saving ? null : _save,
-                                    icon: Icon(
+                          Row(children: [
+                            Expanded(
+                                child: Semantics(
+                                    liveRegion: true,
+                                    child: Text(
                                         _saving
-                                            ? Icons.hourglass_top
-                                            : Icons.save_outlined,
-                                        size: 18),
-                                    label: Text(_saving ? '保存中…' : '立即保存'))
-                              ])
+                                            ? '正在保存…'
+                                            : _desktopFailed
+                                                ? '保存失败'
+                                                : _desktopMessage ?? '',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                                color: _desktopFailed
+                                                    ? theme.colorScheme.error
+                                                    : theme.colorScheme
+                                                        .onSurfaceVariant)))),
+                            const SizedBox(width: 8),
+                            FilledButton.icon(
+                                onPressed: _saving ? null : _save,
+                                icon: const Icon(Icons.save_outlined, size: 18),
+                                label: const Text('立即保存'))
+                          ]),
+                          if (error != null || _desktopFailed)
+                            Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(error ?? _desktopMessage!,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                        color: theme.colorScheme.error))),
                         ]));
               }));
         });

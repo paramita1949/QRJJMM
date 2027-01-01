@@ -22,7 +22,15 @@ class _Config extends FileAiConfigStore {
         ]
       });
   @override
-  Future<void> save(AiOcrConfig config) async {}
+  Future<void> save(AiOcrConfig config) async {
+    saves++;
+    if (fail) throw StateError('test');
+    last = config;
+  }
+
+  bool fail = false;
+  int saves = 0;
+  AiOcrConfig? last;
 }
 
 class _Running extends JiemeiController {
@@ -157,6 +165,29 @@ void main() {
           await t.ensureVisible(find.text('立即保存'));
           await t.pumpAndSettle();
           expect(find.text('立即保存').hitTestable(), findsOneWidget);
+          final button = find.widgetWithText(FilledButton, '立即保存');
+          final origin = t.getRect(button);
+          expect(origin.right, closeTo(form.right - 18, 1));
+          final options = find.byTooltip('移出收藏');
+          expect(options, findsNWidgets(4));
+          final field =
+              t.widget<TextField>(find.byType(TextField).last).controller!;
+          final next = field.text == 'Qwen/Qwen4-35B-A3B'
+              ? 'Qwen/Qwen3.8-Flash-Next'
+              : 'Qwen/Qwen4-35B-A3B';
+          final row = find.widgetWithText(TextButton, next);
+          await t.ensureVisible(row);
+          await t.pumpAndSettle();
+          final position = t.getRect(button);
+          final rowRect = t.getRect(row);
+          await t.tap(row);
+          await t.pump();
+          expect(t.getRect(button), position);
+          await t.pump(const Duration(milliseconds: 550));
+          await t.pumpAndSettle();
+          expect(find.text('已自动保存'), findsOneWidget);
+          expect(t.getRect(button), position);
+          expect(t.getRect(row), rowRect);
           await open('MCP 连接');
           expect(model, findsNothing);
           expect(skills, findsNothing);
@@ -165,9 +196,11 @@ void main() {
           expect(rect.left, form.left);
           expect(rect.right, lessThanOrEqualTo(width - 16));
           expect(find.text('全库只读'), findsOneWidget);
-          await t.ensureVisible(find.text('复制给 AI'));
-          await t.pumpAndSettle();
-          expect(find.text('复制给 AI').hitTestable(), findsOneWidget);
+          for (final label in ['复制 MCP 配置给AI', '复制 JSON', '复制 TOML']) {
+            await t.ensureVisible(find.text(label));
+            await t.pumpAndSettle();
+            expect(find.text(label).hitTestable(), findsOneWidget);
+          }
           await open('内置技能');
           expect(panel, findsNothing);
           final list = t.getRect(skills);
@@ -192,7 +225,15 @@ void main() {
 
   testWidgets('固定标签保留草稿、收藏、明文保护和技能选择', (t) async {
     final c = _Running();
+    final config = _Config();
+    String? copied;
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = call.arguments['text'];
+      return null;
+    });
     addTearDown(() {
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
       t.view.resetPhysicalSize();
       t.view.resetDevicePixelRatio();
       c.dispose();
@@ -203,28 +244,66 @@ void main() {
         debugShowCheckedModeBanner: false,
         theme: desktopCaptureTheme,
         home: Scaffold(
-            body: AiConfigScreen(
-                desktop: true, mcp: c, configStore: _Config())))));
+            body:
+                AiConfigScreen(desktop: true, mcp: c, configStore: config)))));
     await t.pumpAndSettle();
     Future<void> tap(String label) async {
       await t.tap(find.text(label));
       await t.pumpAndSettle();
     }
 
+    expect(find.textContaining('尚未验证连接'), findsNothing);
+    expect(find.byTooltip('移出收藏'), findsNWidgets(4));
     await captureDesktopUi(t, 'ai-model');
     t.view.physicalSize = const Size(723, 600);
     await t.pumpAndSettle();
     await captureDesktopUi(t, 'ai-compact');
     expect(find.text('立即保存').hitTestable(), findsOneWidget);
     await tap('MCP 连接');
-    expect(find.text('复制 Codex 配置').hitTestable(), findsOneWidget);
+    expect(find.text('复制 MCP 配置给AI').hitTestable(), findsOneWidget);
+    await tap('复制 MCP 配置给AI');
+    expect(copied, c.prompt);
+    expect(copied, contains('Streamable HTTP'));
+    expect(copied, contains(c.url));
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
     await captureDesktopUi(t, 'ai-compact-connect');
     await tap('图片识别');
     t.view.physicalSize = const Size(1024, 640);
     await t.pumpAndSettle();
-    await tap('收藏模型（4）');
-    await captureDesktopUi(t, 'ai-favorites');
-    await tap('Qwen/Qwen3.8-Flash-Next');
+    final save = find.widgetWithText(FilledButton, '立即保存');
+    final before = t.getRect(save);
+    final panel = t.getRect(find.byKey(const ValueKey('ai-model')));
+    expect(before.right, closeTo(panel.right - 18, 1));
+    const item = 'Qwen/Qwen3.8-Flash-Next';
+    final choice = find.widgetWithText(TextButton, item);
+    final slot = t.getRect(choice);
+    await tap(item);
+    expect(t.getRect(save), before);
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
+    expect(config.last!.modelscopeModel, item);
+    expect(find.text('已自动保存'), findsOneWidget);
+    expect(t.getRect(save), before);
+    expect(t.getRect(choice), slot);
+    final saves = config.saves;
+    t.widget<TextField>(find.byType(TextField).last).controller!.selection =
+        const TextSelection.collapsed(offset: 1);
+    await t.pump(const Duration(milliseconds: 600));
+    expect(config.saves, saves);
+    expect(find.text('已自动保存'), findsOneWidget);
+    await captureDesktopUi(t, 'ai-saved');
+    await tap('立即保存');
+    expect(find.text('配置已保存'), findsOneWidget);
+    expect(t.getRect(save), before);
+    config.fail = true;
+    await tap('立即保存');
+    expect(find.textContaining('保存失败'), findsOneWidget);
+    expect(t.getRect(save), before);
+    config.fail = false;
+    await tap('立即保存');
+    expect(find.text('配置已保存'), findsOneWidget);
+    debugPrint('SAVE stable $before / $panel');
     final model = find.byType(TextField).last;
     expect(
         t.widget<TextField>(model).controller!.text, 'Qwen/Qwen3.8-Flash-Next');
@@ -238,6 +317,13 @@ void main() {
     await t.tap(find.byTooltip('显示凭据'));
     await t.pumpAndSettle();
     await tap('MCP 连接');
+    final jsonButton = t.getRect(find.widgetWithText(FilledButton, '复制 JSON'));
+    final aiButton =
+        t.getRect(find.widgetWithText(OutlinedButton, '复制 MCP 配置给AI'));
+    expect(aiButton.left, closeTo(jsonButton.right + 8, 1));
+    expect(aiButton.center.dy, closeTo(jsonButton.center.dy, 1));
+    expect(find.text('复制 Codex 配置'), findsNothing);
+    expect(find.text('让 AI 协助连接'), findsNothing);
     await captureDesktopUi(t, 'ai-connect');
     await tap('内置技能');
     await tap('库存分析');
