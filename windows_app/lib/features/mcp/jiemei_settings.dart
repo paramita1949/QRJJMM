@@ -8,11 +8,11 @@ import 'package:qrscan_windows/shared/widgets/desktop_notice.dart';
 import 'jiemei_controller.dart';
 import 'jiemei_tools.dart';
 
-Future<void> _copy(BuildContext context, String text, bool secret) async {
+Future<void> _copy(BuildContext context, String text) async {
   String message;
   try {
     await Clipboard.setData(ClipboardData(text: text));
-    message = secret ? '已复制含密钥的配置，仅粘贴到本机客户端设置。' : '已复制，不含密钥，可粘贴给 AI。';
+    message = '已复制，可粘贴给 AI。';
   } catch (_) {
     message = '复制失败，请检查剪贴板。';
   }
@@ -138,44 +138,40 @@ class JiemeiSettings extends StatelessWidget {
                             : '上次握手：${TimeOfDay.fromDateTime(c.lastHandshake!).format(context)}',
                         style: theme.textTheme.bodySmall),
                     const Divider(height: 28),
-                    Text('客户端配置', style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 6),
-                    const Text('给 AI 的配置不含密钥。JSON 和 TOML 含密钥，仅用于本机客户端设置。'),
-                    const SizedBox(height: 12),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      FilledButton.tonal(
-                          onPressed: () => _copy(context, c.jsonConfig, true),
-                          child: const Text('复制 JSON')),
-                      OutlinedButton(
-                          onPressed: () => _copy(context, c.prompt, false),
-                          child: const Text('复制 MCP 配置给AI')),
-                      OutlinedButton(
-                          onPressed: () => _copy(context, c.codexConfig, true),
-                          child: const Text('复制 TOML')),
-                      TextButton(
-                          onPressed: () async {
-                            final ok = await showDialog<bool>(
-                                context: context,
-                                builder: (ctx) => AlertDialog(
-                                        title: const Text('重置连接密钥？'),
-                                        content: const Text(
-                                            '原配置和未提交的 MCP 草稿将立即失效，请重新复制配置。'),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(ctx, false),
-                                              child: const Text('取消')),
-                                          FilledButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(ctx, true),
-                                              child: const Text('重置'))
-                                        ]));
-                            if (ok == true && context.mounted) {
-                              await c.configure(rotate: true);
-                            }
-                          },
-                          child: const Text('重置密钥'))
-                    ]),
+                    Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          FilledButton.icon(
+                              onPressed: () =>
+                                  _copy(context, c.connectionConfig),
+                              icon: const Icon(Icons.copy_outlined, size: 16),
+                              label: const Text('复制 MCP 配置给AI')),
+                          TextButton(
+                              onPressed: () async {
+                                final ok = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                            title: const Text('重置连接密钥？'),
+                                            content: const Text(
+                                                '原配置和未提交的 MCP 草稿将立即失效，请重新复制配置。'),
+                                            actions: [
+                                              TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(ctx, false),
+                                                  child: const Text('取消')),
+                                              FilledButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(ctx, true),
+                                                  child: const Text('重置'))
+                                            ]));
+                                if (ok == true && context.mounted) {
+                                  await c.configure(rotate: true);
+                                }
+                              },
+                              child: const Text('重置密钥'))
+                        ]),
                   ]
                 ]));
       });
@@ -260,8 +256,7 @@ class _JiemeiSkillSettingsState extends State<JiemeiSkillSettings> {
                                   style: theme.textTheme.bodySmall),
                               TextButton.icon(
                                   onPressed: available.contains(skill)
-                                      ? () => _copy(
-                                          context, skill.instructions, false)
+                                      ? () => _copy(context, skill.instructions)
                                       : null,
                                   icon:
                                       const Icon(Icons.copy_outlined, size: 16),

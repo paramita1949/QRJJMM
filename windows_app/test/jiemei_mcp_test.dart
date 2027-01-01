@@ -352,13 +352,16 @@ void main() {
     expect(c.running, true);
     final token = jsonDecode(store.value!)['token'];
     expect(c.allowCreate, false);
-    expect(c.prompt, isNot(contains(token)));
-    expect(c.prompt, contains(c.url!));
-    expect(c.prompt, contains('Streamable HTTP'));
-    expect(c.prompt, contains('Bearer <JIEMEI_TOKEN>'));
-    expect(c.prompt, contains('system.get_context'));
-    expect(c.codexConfig, contains('Bearer $token'));
-    expect(jsonDecode(c.jsonConfig)['mcpServers']['JIEMEI']['url'], c.url);
+    final config = c.connectionConfig;
+    expect(config.contains('Streamable HTTP'), isTrue);
+    expect(config.contains('system.get_context'), isTrue);
+    final server =
+        jsonDecode(config.substring(config.indexOf('\n') + 1))['mcpServers']
+            ['JIEMEI'];
+    expect(server['url'], c.url);
+    expect(server['type'], 'http');
+    expect(server['headers']['Authorization'] == 'Bearer $token', isTrue);
+    expect(config.contains('<JIEMEI_TOKEN>'), isFalse);
     module = 'inventory';
     final workspace = await active.call('workspace.get_context', {});
     expect(workspace['module'], module);
@@ -393,7 +396,11 @@ void main() {
           throwsFormatException);
     }
     await c.configure(rotate: true);
-    expect(c.jsonConfig, isNot(contains(token)));
+    expect(c.connectionConfig.contains(token), isFalse);
+    expect(
+        c.connectionConfig
+            .contains('Bearer ${jsonDecode(store.value!)['token']}'),
+        isTrue);
     await c.configure(enable: false);
     expect(store.value, isNull);
     expect(c.running, false);

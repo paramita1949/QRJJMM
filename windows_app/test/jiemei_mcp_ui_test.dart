@@ -196,7 +196,7 @@ void main() {
           expect(rect.left, form.left);
           expect(rect.right, lessThanOrEqualTo(width - 16));
           expect(find.text('全库只读'), findsOneWidget);
-          for (final label in ['复制 MCP 配置给AI', '复制 JSON', '复制 TOML']) {
+          for (final label in ['复制 MCP 配置给AI', '重置密钥']) {
             await t.ensureVisible(find.text(label));
             await t.pumpAndSettle();
             expect(find.text(label).hitTestable(), findsOneWidget);
@@ -262,7 +262,7 @@ void main() {
     await tap('MCP 连接');
     expect(find.text('复制 MCP 配置给AI').hitTestable(), findsOneWidget);
     await tap('复制 MCP 配置给AI');
-    expect(copied, c.prompt);
+    expect(copied, c.connectionConfig);
     expect(copied, contains('Streamable HTTP'));
     expect(copied, contains(c.url));
     await t.pump(const Duration(seconds: 5));
@@ -317,11 +317,14 @@ void main() {
     await t.tap(find.byTooltip('显示凭据'));
     await t.pumpAndSettle();
     await tap('MCP 连接');
-    final jsonButton = t.getRect(find.widgetWithText(FilledButton, '复制 JSON'));
     final aiButton =
-        t.getRect(find.widgetWithText(OutlinedButton, '复制 MCP 配置给AI'));
-    expect(aiButton.left, closeTo(jsonButton.right + 8, 1));
-    expect(aiButton.center.dy, closeTo(jsonButton.center.dy, 1));
+        t.getRect(find.widgetWithText(FilledButton, '复制 MCP 配置给AI'));
+    final reset = t.getRect(find.widgetWithText(TextButton, '重置密钥'));
+    expect(reset.left, closeTo(aiButton.right + 8, 1));
+    expect(reset.center.dy, closeTo(aiButton.center.dy, 1));
+    expect(find.text('复制 JSON'), findsNothing);
+    expect(find.text('复制 TOML'), findsNothing);
+    expect(find.textContaining('不含密钥'), findsNothing);
     expect(find.text('复制 Codex 配置'), findsNothing);
     expect(find.text('让 AI 协助连接'), findsNothing);
     await captureDesktopUi(t, 'ai-connect');

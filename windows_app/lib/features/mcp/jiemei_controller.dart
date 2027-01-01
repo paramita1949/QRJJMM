@@ -49,27 +49,19 @@ class JiemeiController extends ChangeNotifier {
   bool get running => _server != null && !busy;
   String? get url => _server?.url;
 
-  String get jsonConfig => _jsonConfig(_token);
-  String _jsonConfig(String token) =>
-      const JsonEncoder.withIndent('  ').convert({
+  String get jsonConfig => const JsonEncoder.withIndent('  ').convert({
         'mcpServers': {
           'JIEMEI': {
             'type': 'http',
             'url': url,
-            'headers': {'Authorization': 'Bearer $token'}
+            'headers': {'Authorization': 'Bearer $_token'}
           }
         }
       });
-  String get codexConfig =>
-      '[mcp_servers.JIEMEI]\nurl = "$url"\nhttp_headers = { Authorization = "Bearer $_token" }\ntool_timeout_sec = 120';
-  // The chat template never includes the local client credential.
-  String get prompt => [
-        '请帮我在当前 AI 客户端连接本机的 JIEMEI MCP。若已有同名连接，请优先复用，保留其他服务配置。',
-        '传输：Streamable HTTP；地址：$url。请按客户端支持的格式适配以下 JSON 模板：',
-        _jsonConfig('<JIEMEI_TOKEN>'),
-        '占位符不是密钥。请提示我在本机 MCP 设置中填写凭据，或使用洁美「MCP 连接」中复制的 JSON / TOML。不要在聊天中索取或输出密钥。',
-        '连接后调用 system.get_context 验证，再用 skills.get 查看内置技能。若客户端不支持直接配置，请给出手动步骤。只按我的要求执行业务操作，建单前须在洁美电脑端复核。'
-      ].join('\n');
+
+  String get connectionConfig =>
+      '请按当前客户端的配置格式连接本机 JIEMEI MCP（Streamable HTTP），保留其他服务。'
+      '连接后调用 system.get_context 验证，不要回显凭据。\n$jsonConfig';
 
   Future<void> load() async {
     busy = true;
