@@ -128,7 +128,8 @@ class _DesktopShellState extends State<DesktopShell> {
     final key = sha256.convert(utf8.encode(path.toLowerCase()));
     final controller = JiemeiController(
       WindowsCredentials(target: 'JiemeiQR/MCP/$key'),
-      (create, skills) => JiemeiTools(widget.database,
+      (create, skills, database) => JiemeiTools(widget.database,
+          canReadDatabase: database,
           skills: skills,
           workspace: _mcpWorkspace,
           canCreate: create, confirm: (draft) async {

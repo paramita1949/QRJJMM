@@ -63,6 +63,185 @@ void main() {
     tools.invalidate();
     await db.close();
   });
+  test('全库只读：实际表结构、关联字段、日期、分页、长字段与权限', () async {
+    await expectLater(tools.call('database.schema', {}), throwsFormatException);
+    await expectLater(tools.call('database.query', {'table': 'orders'}),
+        throwsFormatException);
+    final reader = JiemeiTools(db,
+        canReadDatabase: true,
+        canCreate: false,
+        workspace: () => {},
+        confirm: (_) async => false);
+    addTearDown(reader.invalidate);
+    await db.customStatement(
+        'CREATE TABLE qr_extra(id INTEGER PRIMARY KEY, note TEXT, photo BLOB)');
+    await db.customStatement(
+        "INSERT INTO qr_extra VALUES (1,?,X'0102')", ['中' * 1200]);
+    for (final id in [310, 311]) {
+      await db.into(db.orders).insert(OrdersCompanion.insert(
+          id: Value(id),
+          waybillNo: 'WB-$id',
+          merchantName: '示例',
+          orderDate: DateTime(2026, 7, 4, 23, 59, 59)));
+    }
+    final schema = await reader.call('database.schema', {});
+    final tables = {for (final t in schema['tables']) t['table']: t};
+    expect(
+        tables.keys,
+        containsAll(
+            ['qr_extra', 'orders', 'stock_movements', 'batches', 'products']));
+    expect(tables['order_items']['foreignKeys'], isNotEmpty);
+    expect(schema['enums']['orders.status'].values, contains('done'));
+    for (final name in tables.keys) {
+      await reader.call('database.query', {'table': name, 'limit': 1});
+    }
+    final query = {
+      'table': 'orders',
+      'columns': ['id', 'waybill_no'],
+      'orderBy': 'id',
+      'direction': 'desc',
+      'limit': 1,
+      'filters': [
+        {'column': 'order_date', 'op': 'fromDay', 'value': '2026-07-04'},
+        {'column': 'order_date', 'op': 'throughDay', 'value': '2026-07-04'},
+        {'column': 'waybill_no', 'op': 'contains', 'value': 'WB-'}
+      ]
+    };
+    final first = await reader.call('database.query', query);
+    expect(first['rows'].single, {'id': 311, 'waybill_no': 'WB-311'});
+    expect(first['hasMore'], true);
+    expect(
+        (await reader.call('database.query',
+                {...query, 'offset': first['nextOffset']}))['rows']
+            .single['id'],
+        310);
+    final page = await reader.call('database.query', {'table': 'qr_extra'});
+    expect(page['rows'].single['note'], '中' * 1024);
+    expect(page['rows'].single['photo'], 'AQI=');
+    final tail = await reader.call('database.query', {
+      'table': 'qr_extra',
+      'columns': ['note'],
+      'cellOffset': page['chunks'].first['nextCellOffset']
+    });
+    expect(tail['rows'].single['note'], '中' * 176);
+    for (final bad in <Json>[
+      {'table': 'sqlite_master'},
+      {'table': 'orders; DELETE FROM orders'},
+      {
+        'table': 'orders',
+        'columns': ['invalid']
+      },
+      {'table': 'orders', 'orderBy': '1 DESC'},
+      {'table': 'orders', 'sql': 'DELETE FROM orders'},
+      {
+        'table': 'orders',
+        'filters': [
+          {'column': 'id', 'op': 'eq'}
+        ]
+      },
+      {
+        'table': 'orders',
+        'columns': [1]
+      }
+    ]) {
+      await expectLater(
+          reader.call('database.query', bad), throwsFormatException);
+    }
+    expect(await db.select(db.orders).get(), hasLength(2));
+  });
+  test('7月4日两单93箱：按真实流水核对，库存按当地日末重建', () async {
+    final product = await db.select(db.products).getSingle();
+    final july = DateTime(2026, 7, 4);
+    await (db.update(db.batches)..where((b) => b.id.equals(batch))).write(
+        BatchesCompanion(
+            receivedAt: Value(DateTime(2026, 7, 1)),
+            createdAt: Value(DateTime(2026, 7, 9))));
+    for (final pair in {310: 48, 311: 45}.entries) {
+      await db.into(db.orders).insert(OrdersCompanion.insert(
+          id: Value(pair.key),
+          waybillNo: 'WB-${pair.key}',
+          merchantName: '测试商家',
+          orderDate: july,
+          status: const Value(OrderStatus.done)));
+      await db.into(db.orderItems).insert(OrderItemsCompanion.insert(
+          orderId: pair.key,
+          productId: product.id,
+          batchId: batch,
+          boxes: pair.value,
+          boxesPerBoard: 20,
+          piecesPerBox: 12));
+      await StockDao(db).addMovement(
+          batchId: batch,
+          movementDate: DateTime(2026, 7, 6),
+          type: StockMovementType.orderOut,
+          boxes: pair.value,
+          orderId: Value(pair.key));
+    }
+    const query = {'asOf': '2026-07-04'};
+    expect(
+        (await tools
+            .call('reports.query', {'start': '2026-07-04'}))['totalBoxes'],
+        0);
+    expect(
+        (await tools.call('movements.query', {'start': '2026-07-04'}))['rows'],
+        isEmpty);
+    final evidence = await tools
+        .call('movements.query', {'orderId': 311, 'type': 'orderOut'});
+    expect(evidence['rows'].single['movementDate'], '2026-07-06');
+    expect(evidence['rows'].single['boxes'], 45);
+    expect(evidence['rows'].single['waybillNo'], 'WB-311');
+    expect(
+        (await tools.call('inventory.query', {}))['rows']
+            .single['currentBoxes'],
+        0);
+    final result = await tools.call('inventory.query', query);
+    expect(result['totalBoxes'], 100);
+    expect(result['rows'].single['currentBoxes'], 100);
+    expect(result['rows'].single.containsKey('availableBoxes'), false);
+    expect(
+        (await tools
+            .call('inventory.query', {...query, 'basis': 'created'}))['total'],
+        0);
+    expect(
+        (await tools
+            .call('inventory.query', {'asOf': '2026-07-06'}))['totalBoxes'],
+        7);
+    await expectLater(tools.call('inventory.query', {'asOf': '2026-02-30'}),
+        throwsFormatException);
+  });
+  test('旧批次缺入库日期标注来源，日末含最后一秒，分页不改变全量合计', () async {
+    final product = await db.select(db.products).getSingle();
+    await db.update(db.batches).write(BatchesCompanion(
+        receivedAt: const Value(null),
+        createdAt: Value(DateTime(2026, 6, 30))));
+    await ProductDao(db).createBatch(
+        productId: product.id,
+        actualBatch: 'B002',
+        dateBatch: '2028.1.1',
+        initialBoxes: 10,
+        receivedAt: DateTime(2026, 7, 4));
+    await StockDao(db).addMovement(
+        batchId: batch,
+        movementDate: DateTime(2026, 7, 4, 23, 59, 59),
+        type: StockMovementType.inAdjust,
+        boxes: 4);
+    await StockDao(db).addMovement(
+        batchId: batch,
+        movementDate: DateTime(2026, 7, 5),
+        type: StockMovementType.lossOut,
+        boxes: 3);
+    final r =
+        await tools.call('inventory.query', {'asOf': '2026-07-04', 'limit': 1});
+    expect(r['total'], 2);
+    expect(r['totalBoxes'], 114);
+    expect(r['fallbackBatches'], 1);
+    expect(r['rows'].single['currentBoxes'], 104);
+    expect(
+        (await tools.call('inventory.query',
+            {'asOf': '2026-07-04', 'search': 'B002'}))['totalBoxes'],
+        10);
+  });
+
   test('预览、取消、确认、幂等回读和真实库存报表', () async {
     final draft = await tools.call('orders.prepare_create', order);
     expect((draft['rows'] as List).length, 1);
@@ -153,7 +332,8 @@ void main() {
     late JiemeiTools active;
     final c = JiemeiController(
         store,
-        (enabled, skills) => active = JiemeiTools(db,
+        (enabled, skills, database) => active = JiemeiTools(db,
+            canReadDatabase: database,
             skills: skills,
             workspace: () => {
                   'module': module,
@@ -181,7 +361,17 @@ void main() {
     expect(workspace['widgets'].single['value'], 0);
     expect(workspace['trend'].single['ordersCreated'], 0);
     await c.configure(create: true);
-    expect(active.definitions.length, 9);
+    expect(active.definitions.length, 10);
+    expect(c.allowDatabase, false);
+    await c.configure(database: true);
+    expect(jsonDecode(store.value!)['database'], true);
+    expect(active.definitions.length, 12);
+    final privileged = active;
+    await c.configure(database: false);
+    await expectLater(
+        privileged.call('database.schema', {}), throwsFormatException);
+    await expectLater(
+        active.call('database.schema', {}), throwsFormatException);
     expect((await active.call('skills.get', {}))['skills'].length, 7);
     expect(
         (await active.call(
@@ -219,7 +409,7 @@ void main() {
     final prefs = MemoryDesktopStore();
     final catalog = JiemeiSkills(prefs);
     final c = JiemeiController(
-        _Store(), (_, skills) => throw StateError('unused'),
+        _Store(), (_, skills, database) => throw StateError('unused'),
         skills: catalog);
     addTearDown(c.dispose);
     await c.load();
@@ -374,6 +564,10 @@ void main() {
     final init =
         await rpc('initialize', params: {'protocolVersion': '2025-11-25'});
     expect(init['capabilities'], contains('prompts'));
+    expect(init['instructions'], contains('jiemei-inventory'));
+    expect(init['instructions'], contains('asOf'));
+    expect(init['instructions'], isNot(contains('orders.commit_create')));
+    expect(init['instructions'], isNot(contains(token)));
     final prompts = (await rpc('prompts/list'))['prompts'] as List;
     expect(prompts, hasLength(6));
     expect(
@@ -405,6 +599,7 @@ void main() {
           'system.get_context',
           'workspace.get_context',
           'inventory.query',
+          'movements.query',
           'orders.query',
           'reports.query',
           'skills.get'

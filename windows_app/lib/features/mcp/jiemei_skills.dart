@@ -11,8 +11,9 @@ enum JiemeiSkill {
     '用 orders.query 分别查 pending 和 picked 的加急单。输出日期、业务摘要、加急待办和数据缺口，不将待拣或已拣订单算作实际出库。'
   ]),
   inventory('jiemei-inventory', '库存分析', '按产品和批次核对实存、冻结、占用和可用库存', [
+    '问历史某天库存时调用 inventory.query 传 asOf=YYYY-MM-DD，使用 totalBoxes，标明日末口径和缺失入库日的估算；若为 null 只报 knownBoxes 小计并说明缺口。不要用当前冻结、占用推断历史可用量。以下仅用于当前库存。',
     '调用 inventory.query，指定产品或批号时传 search 并核对精确匹配。按 batchId 去重，保留产品码前导零、实际批号和日期批号。',
-    '按产品码汇总 currentBoxes、frozenBoxes、reservedBoxes、availableBoxes。可用量逐批累计，不能先跨批抵消。可用量为零时区分无库存、冻结和订单占用。',
+    '按产品码汇总 currentBoxes、frozenBoxes、reservedBoxes、availableBoxes。可用量逐批累计，避免跨批抵消。可用量为零时区分无库存、冻结和订单占用。',
     '按可用箱数升序列出低库存批次。没有指定预警线时只列零可用和可用最低的 10 个批次，不假设安全库存。'
   ]),
   replenish('jiemei-replenish', '补货建议', '对比近期实际出库速度和当前可用库存', [
@@ -26,6 +27,7 @@ enum JiemeiSkill {
     '列出商家、实际出库箱数、去重订单数、出库天数、产品种类及主力产品。订单日期不同于流水日期，不用订单量代替实际出库量。'
   ]),
   audit('jiemei-order-check', '订单检查', '查找重复运单、长期未完成和库存异常', [
+    '核实实际出库日期时逐单调用 movements.query，按 orderId 和 type=orderOut 查全部日期。列出 movementId、movementDate 和箱数；没有关联流水就说明缺证据，不按相同批号和数量猜测。',
     '使用 orders.query 分页查询订单，按 orderId 去重。按运单号去首尾空白并剔除前导零（全零保留 0），列出同号不同订单 ID 的疑似重复项。',
     '对 pending、picked 按订单日期计算距今天数。默认标出已满 7 天未完成和加急订单，把未来日期单独列出，注明阈值。',
     '用 inventory.query 查找实存减冻结小于占用的批次，以 orders.query 的 batchId 回查未完成订单。输出运单号、商家、批次、证据和检查建议，不合并、修改或删除。'

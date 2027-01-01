@@ -21,6 +21,62 @@ Future<void> _copy(BuildContext context, String text, bool secret) async {
   }
 }
 
+/// Both panes share the local viewport. Only the selected tab scrolls.
+class AiSettingsColumns extends StatelessWidget {
+  const AiSettingsColumns(
+      {super.key, required this.leading, required this.detail});
+  final Widget leading;
+  final Widget? detail;
+  // Compact: 248 (switches) + 16 + 416 (model / copy actions).
+  // Enlarged text: reserve 320 + 16 + 524 before splitting.
+  static bool fits(BuildContext context, double width) =>
+      width >= (MediaQuery.textScalerOf(context).scale(16) > 18 ? 860 : 680);
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final wide = fits(context, box.maxWidth);
+        return SingleChildScrollView(
+            primary: false,
+            child: Align(
+                alignment: Alignment.topLeft,
+                child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: wide ? 976 : 640),
+                    child: Flex(
+                        direction: wide ? Axis.horizontal : Axis.vertical,
+                        crossAxisAlignment: wide
+                            ? CrossAxisAlignment.start
+                            : CrossAxisAlignment.stretch,
+                        children: [
+                          if (wide)
+                            SizedBox(
+                                width: (box.maxWidth - 432).clamp(248.0, 320.0),
+                                child: leading)
+                          else
+                            leading,
+                          if (detail != null) ...[
+                            const SizedBox(width: 16, height: 12),
+                            if (wide) Expanded(child: detail!) else detail!
+                          ]
+                        ]))));
+      });
+}
+
+class AiSettingsPanel extends StatelessWidget {
+  const AiSettingsPanel(this.title, this.children, {super.key});
+  final String title;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+          padding: const EdgeInsets.all(18),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            ...children
+          ])));
+}
+
 class JiemeiSettings extends StatelessWidget {
   const JiemeiSettings(this.controller, {super.key});
   final JiemeiController controller;
@@ -30,96 +86,103 @@ class JiemeiSettings extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final c = controller;
-        return Card(
-            key: const ValueKey('jiemei-mcp'),
-            margin: EdgeInsets.zero,
-            child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('JIEMEI · MCP',
-                          style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 8),
-                      SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('启用本机 MCP'),
-                          subtitle: Text(c.busy
-                              ? '正在切换…'
-                              : c.running
-                                  ? (c.allowCreate ? '运行中 · 可复核建单' : '运行中 · 只读')
-                                  : '已停止'),
-                          value: c.enabled,
-                          onChanged:
-                              c.busy ? null : (v) => c.configure(enable: v)),
-                      const Text('连接本机 AI 客户端，查询库存、订单、出库报表和工作台数据。关闭后旧配置失效。'),
-                      if (c.error != null) ...[
-                        Text(c.error!,
-                            style: TextStyle(
-                                color: Theme.of(context).colorScheme.error)),
-                        Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton(
-                                onPressed: c.busy ? null : () => c.configure(),
-                                child: const Text('重试')))
-                      ],
-                      if (c.running) ...[
-                        const Divider(height: 24),
-                        SelectableText(c.url!),
-                        Text(
-                            c.lastHandshake == null
-                                ? '等待客户端连接'
-                                : '上次握手：${TimeOfDay.fromDateTime(c.lastHandshake!).format(context)}',
-                            style: Theme.of(context).textTheme.bodySmall),
-                        SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('允许截图建单'),
-                            subtitle: const Text(
-                                '截图识别会调用所选 AI 服务。保存前在本机复核，切换后请重新连接。'),
-                            value: c.allowCreate,
-                            onChanged: (v) => c.configure(create: v)),
-                        const SizedBox(height: 8),
-                        const Text(
-                            '先复制配置到本机客户端的 MCP 设置并重新连接。配置含密钥，请勿发到聊天中。连接后可复制使用说明给 AI。'),
-                        const SizedBox(height: 12),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          FilledButton.tonal(
-                              onPressed: () =>
-                                  _copy(context, c.jsonConfig, true),
-                              child: const Text('复制 JSON')),
-                          OutlinedButton(
-                              onPressed: () =>
-                                  _copy(context, c.codexConfig, true),
-                              child: const Text('复制 Codex 配置')),
-                          OutlinedButton(
-                              onPressed: () => _copy(context, c.prompt, false),
-                              child: const Text('复制给 AI')),
-                          TextButton(
-                              onPressed: () async {
-                                final ok = await showDialog<bool>(
-                                    context: context,
-                                    builder: (ctx) => AlertDialog(
-                                            title: const Text('重置连接密钥？'),
-                                            content: const Text(
-                                                '原配置和未提交的 MCP 草稿将立即失效，请重新复制配置。'),
-                                            actions: [
-                                              TextButton(
-                                                  onPressed: () =>
-                                                      Navigator.pop(ctx, false),
-                                                  child: const Text('取消')),
-                                              FilledButton(
-                                                  onPressed: () =>
-                                                      Navigator.pop(ctx, true),
-                                                  child: const Text('重置'))
-                                            ]));
-                                if (ok == true && context.mounted) {
-                                  await c.configure(rotate: true);
-                                }
-                              },
-                              child: const Text('重置密钥'))
-                        ])
-                      ]
-                    ])));
+        final theme = Theme.of(context);
+        final active = c.running && !c.busy;
+        return AiSettingsColumns(
+            leading: AiSettingsPanel('服务与权限', [
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('启用本机 MCP'),
+                  subtitle: Text(c.busy
+                      ? '正在切换…'
+                      : c.running
+                          ? '运行中'
+                          : '已停止'),
+                  value: c.enabled,
+                  onChanged: c.busy ? null : (v) => c.configure(enable: v)),
+              const Divider(),
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('允许截图建单'),
+                  subtitle: const Text('图片发给所选识别服务，保存订单前在本机复核。'),
+                  value: c.allowCreate,
+                  onChanged: active ? (v) => c.configure(create: v) : null),
+              SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('全库只读'),
+                  subtitle: const Text('读取全部业务表，含考勤、工资和定位。'),
+                  value: c.allowDatabase,
+                  onChanged: active ? (v) => c.configure(database: v) : null),
+              const SizedBox(height: 8),
+              Text('更改权限后请重新连接。关闭服务后原配置失效。', style: theme.textTheme.bodySmall),
+              if (c.error != null) ...[
+                Text(c.error!,
+                    style: TextStyle(color: theme.colorScheme.error)),
+                TextButton(
+                    onPressed: c.busy ? null : () => c.configure(),
+                    child: const Text('重试'))
+              ]
+            ]),
+            detail: AiSettingsPanel(
+                '连接 JIEMEI',
+                key: const ValueKey('jiemei-mcp'),
+                [
+                  if (!active)
+                    Text(c.busy ? '正在更新连接…' : '启用本机 MCP 后，可自动生成客户端配置。')
+                  else ...[
+                    SelectableText(c.url!, style: theme.textTheme.bodyLarge),
+                    const SizedBox(height: 4),
+                    Text(
+                        c.lastHandshake == null
+                            ? '等待客户端连接'
+                            : '上次握手：${TimeOfDay.fromDateTime(c.lastHandshake!).format(context)}',
+                        style: theme.textTheme.bodySmall),
+                    const Divider(height: 28),
+                    Text('客户端配置', style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 6),
+                    const Text('复制一种配置，粘贴到本机 AI 客户端的 MCP 设置并连接。配置含密钥，请勿发到聊天中。'),
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      FilledButton.tonal(
+                          onPressed: () => _copy(context, c.jsonConfig, true),
+                          child: const Text('复制 JSON')),
+                      OutlinedButton(
+                          onPressed: () => _copy(context, c.codexConfig, true),
+                          child: const Text('复制 Codex 配置')),
+                      TextButton(
+                          onPressed: () async {
+                            final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                        title: const Text('重置连接密钥？'),
+                                        content: const Text(
+                                            '原配置和未提交的 MCP 草稿将立即失效，请重新复制配置。'),
+                                        actions: [
+                                          TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, false),
+                                              child: const Text('取消')),
+                                          FilledButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(ctx, true),
+                                              child: const Text('重置'))
+                                        ]));
+                            if (ok == true && context.mounted) {
+                              await c.configure(rotate: true);
+                            }
+                          },
+                          child: const Text('重置密钥'))
+                    ]),
+                    const Divider(height: 28),
+                    const Text('连接时自动发送已启用的技能。若客户端需要使用说明，可单独复制给 AI。'),
+                    Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                            onPressed: () => _copy(context, c.prompt, false),
+                            icon: const Icon(Icons.copy_outlined, size: 16),
+                            label: const Text('复制给 AI')))
+                  ]
+                ]));
       });
 }
 
@@ -167,118 +230,139 @@ class _JiemeiSkillSettingsState extends State<JiemeiSkillSettings> {
     final theme = Theme.of(context);
     return ListenableBuilder(
         listenable: c,
-        builder: (context, _) {
-          final available = c.skills.available(c.allowCreate);
-          return Card(
-              key: const ValueKey('jiemei-skills'),
-              margin: EdgeInsets.zero,
-              child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
+        builder: (context, _) => LayoutBuilder(builder: (context, box) {
+              final wide = AiSettingsColumns.fits(context, box.maxWidth);
+              final available = c.skills.available(c.allowCreate);
+              final current = _expanded ?? (wide ? JiemeiSkill.daily : null);
+              Widget detail(JiemeiSkill skill) => AiSettingsPanel(
+                      '${skill.title} · 执行步骤',
+                      key: const ValueKey('jiemei-skills'),
+                      [
+                        Text(skill.description,
+                            style: theme.textTheme.bodyMedium),
+                        const Divider(height: 24),
+                        for (final (i, step) in skill.steps.indexed)
+                          Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('${i + 1}.  ',
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
+                                                color:
+                                                    theme.colorScheme.primary)),
+                                    Expanded(
+                                        child: SelectableText(step,
+                                            style: theme.textTheme.bodyMedium))
+                                  ])),
                         Wrap(
                             alignment: WrapAlignment.spaceBetween,
                             crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 12,
-                            runSpacing: 8,
+                            spacing: 8,
                             children: [
-                              Text('业务技能 · SKILLS',
-                                  style: theme.textTheme.titleMedium),
-                              OutlinedButton.icon(
-                                  onPressed: available.isEmpty ||
-                                          c.busy ||
-                                          c.savingSkill ||
-                                          _exporting
-                                      ? null
-                                      : _export,
-                                  icon: const Icon(Icons.file_download_outlined,
-                                      size: 18),
-                                  label: Text(_exporting
-                                      ? '导出中…'
-                                      : '导出技能包（${available.length}）'))
-                            ]),
-                        const SizedBox(height: 8),
-                        Text('点击技能查看步骤。开关只控制技能列表和导出，不改变工具权限。',
+                              SelectableText(skill.id,
+                                  style: theme.textTheme.bodySmall),
+                              TextButton.icon(
+                                  onPressed: available.contains(skill)
+                                      ? () => _copy(
+                                          context, skill.instructions, false)
+                                      : null,
+                                  icon:
+                                      const Icon(Icons.copy_outlined, size: 16),
+                                  label: const Text('复制技能指令'))
+                            ])
+                      ]);
+              Widget row(JiemeiSkill skill) {
+                final locked = skill == JiemeiSkill.create && !c.allowCreate;
+                final selected = skill == current;
+                return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(children: [
+                        Expanded(
+                            child: Material(
+                                color: selected
+                                    ? theme.colorScheme.secondaryContainer
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                                child: InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => setState(() => _expanded =
+                                        selected && !wide ? null : skill),
+                                    child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 10, horizontal: 8),
+                                        child: Row(children: [
+                                          Expanded(
+                                              child: Text(skill.title,
+                                                  style: theme
+                                                      .textTheme.titleSmall
+                                                      ?.copyWith(
+                                                          color: selected
+                                                              ? theme
+                                                                  .colorScheme
+                                                                  .onSecondaryContainer
+                                                              : null))),
+                                          Icon(
+                                              locked
+                                                  ? Icons.lock_outline
+                                                  : wide
+                                                      ? Icons.chevron_right
+                                                      : selected
+                                                          ? Icons.expand_less
+                                                          : Icons.expand_more,
+                                              size: 18)
+                                        ]))))),
+                        const SizedBox(width: 8),
+                        Semantics(
+                            label: '启用${skill.title}技能',
+                            child: Switch(
+                                key: ValueKey('skill-${skill.id}'),
+                                value: available.contains(skill),
+                                onChanged: locked || c.busy || c.savingSkill
+                                    ? null
+                                    : (value) => c.toggleSkill(skill, value)))
+                      ]),
+                      if (locked)
+                        Text('需先开启「允许截图建单」', style: theme.textTheme.bodySmall),
+                      if (selected && !wide) detail(skill)
+                    ]);
+              }
+
+              return AiSettingsColumns(
+                  leading: AiSettingsPanel(
+                      '业务技能',
+                      key: const ValueKey('jiemei-skill-list'),
+                      [
+                        Text(
+                            c.running
+                                ? '随连接发送，修改后请重连。'
+                                : '技能已内置，在「MCP 连接」启用服务后随连接发送。',
                             style: theme.textTheme.bodySmall),
-                        if (!c.running)
-                          Text('连接 AI 前请先启用上方的本机 MCP。',
-                              style: theme.textTheme.bodySmall),
                         if (c.skillError != null)
                           Text(c.skillError!,
                               style: TextStyle(color: theme.colorScheme.error)),
-                        const SizedBox(height: 12),
-                        for (final skill in JiemeiSkill.values) ...[
-                          const Divider(height: 1),
-                          _row(c, skill, available.contains(skill))
-                        ]
-                      ])));
-        });
-  }
-
-  Widget _row(JiemeiController c, JiemeiSkill skill, bool selected) {
-    final expanded = _expanded == skill;
-    final locked = skill == JiemeiSkill.create && !c.allowCreate;
-    final theme = Theme.of(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(
-            child: Semantics(
-                expanded: expanded,
-                button: true,
-                child: InkWell(
-                    onTap: () =>
-                        setState(() => _expanded = expanded ? null : skill),
-                    child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(children: [
-                          Icon(expanded ? Icons.expand_less : Icons.expand_more,
-                              size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                Text(skill.title,
-                                    style: theme.textTheme.titleSmall),
-                                Text(
-                                    locked ? '需先开启「允许截图建单」' : skill.description,
-                                    style: theme.textTheme.bodySmall)
-                              ]))
-                        ]))))),
-        const SizedBox(width: 8),
-        Semantics(
-            label: '展示${skill.title}技能',
-            child: Switch(
-                key: ValueKey('skill-${skill.id}'),
-                value: selected,
-                onChanged: locked || c.busy || c.savingSkill
-                    ? null
-                    : (value) => c.toggleSkill(skill, value)))
-      ]),
-      if (expanded)
-        Padding(
-            padding: const EdgeInsets.only(left: 28, bottom: 12),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    SelectableText(skill.id, style: theme.textTheme.bodySmall),
-                    TextButton.icon(
-                        onPressed: selected
-                            ? () => _copy(context, skill.instructions, false)
-                            : null,
-                        icon: const Icon(Icons.copy_outlined, size: 16),
-                        label: const Text('复制技能指令'))
-                  ]),
-              const SizedBox(height: 4),
-              SelectableText(skill.instructions,
-                  style: theme.textTheme.bodyMedium)
-            ]))
-    ]);
+                        const SizedBox(height: 8),
+                        for (final skill in JiemeiSkill.values) row(skill),
+                        const Divider(height: 20),
+                        Text('开关不改变工具权限。', style: theme.textTheme.bodySmall),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                            onPressed: available.isEmpty ||
+                                    c.busy ||
+                                    c.savingSkill ||
+                                    _exporting
+                                ? null
+                                : _export,
+                            icon: const Icon(Icons.file_download_outlined,
+                                size: 18),
+                            label: Text(_exporting
+                                ? '导出中…'
+                                : '导出技能包（${available.length}）'))
+                      ]),
+                  detail: wide ? detail(current!) : null);
+            }));
   }
 }
 

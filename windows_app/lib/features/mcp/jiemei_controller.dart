@@ -32,10 +32,14 @@ class JiemeiController extends ChangeNotifier {
   }
 
   final LicenseCredentialStore store;
-  final JiemeiTools Function(bool canCreate, JiemeiSkills skills) createTools;
+  final JiemeiTools Function(
+      bool canCreate, JiemeiSkills skills, bool canReadDatabase) createTools;
   final int port;
   JiemeiServer? _server;
-  bool enabled = false, allowCreate = false, busy = false;
+  bool enabled = false,
+      allowCreate = false,
+      allowDatabase = false,
+      busy = false;
   bool _disposed = false, _suspended = false;
   String? error;
   DateTime? lastHandshake;
@@ -80,6 +84,7 @@ class JiemeiController extends ChangeNotifier {
         _token = token;
         enabled = true;
         allowCreate = data['create'] == true;
+        allowDatabase = data['database'] == true;
       }
     } catch (_) {
       error = '读取 MCP 凭据失败，请重新启用。';
@@ -87,21 +92,27 @@ class JiemeiController extends ChangeNotifier {
     return _restart();
   }
 
-  Future<void> configure({bool? enable, bool? create, bool rotate = false}) {
+  Future<void> configure(
+      {bool? enable, bool? create, bool? database, bool rotate = false}) {
     if (busy || _disposed) return _queue;
     error = null;
     try {
       enabled = enable ?? enabled;
       allowCreate = enabled && (create ?? allowCreate);
+      allowDatabase = enabled && (database ?? allowDatabase);
       if (enabled) {
         if (rotate || _token.isEmpty) _token = randomKey();
-        store.write(jsonEncode({'token': _token, 'create': allowCreate}));
+        store.write(jsonEncode({
+          'token': _token,
+          'create': allowCreate,
+          'database': allowDatabase
+        }));
       } else {
         store.delete();
         _token = '';
       }
     } catch (_) {
-      enabled = allowCreate = false;
+      enabled = allowCreate = allowDatabase = false;
       _token = '';
       error = '保存 MCP 设置失败，本次服务已停止。请检查 Windows 凭据管理器后重试。';
     }
@@ -133,7 +144,7 @@ class JiemeiController extends ChangeNotifier {
         }
         error = null;
         final server = await JiemeiServer.start(
-            createTools(allowCreate, skills), _token,
+            createTools(allowCreate, skills, allowDatabase), _token,
             port: port);
         if (_disposed || revision != _generation) {
           await server.stop();

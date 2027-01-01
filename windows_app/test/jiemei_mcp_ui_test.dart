@@ -10,7 +10,17 @@ import 'package:qrscan_windows/features/orders/ocr/ai_config_store.dart';
 
 class _Config extends FileAiConfigStore {
   @override
-  Future<AiOcrConfig> load() async => AiOcrConfig.fromJson({});
+  Future<AiOcrConfig> load() async => AiOcrConfig.fromJson({
+        'provider': 'modelscope',
+        'modelscopeModel': 'Qwen/Qwen4-35B-A3B',
+        'modelscopeToken': 'fixture-only-not-a-real-key',
+        'modelScopeModelPresets': [
+          'Qwen/Qwen3.8-Flash-Next',
+          'ZhipuAI/GLM-5.3-Flash',
+          'deepseek-ai/DeepSeek-V4.1-Flash-1214:auto',
+          'Qwen/Qwen4-35B-A3B'
+        ]
+      });
   @override
   Future<void> save(AiOcrConfig config) async {}
 }
@@ -18,7 +28,7 @@ class _Config extends FileAiConfigStore {
 class _Running extends JiemeiController {
   _Running()
       : super(WindowsCredentials(target: 'unused'),
-            (_, skills) => throw StateError('test')) {
+            (_, skills, database) => throw StateError('test')) {
     enabled = true;
   }
   @override
@@ -55,8 +65,7 @@ void main() {
             body: Center(
                 child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 640),
-                    child: SingleChildScrollView(
-                        child: JiemeiSkillSettings(c))))))));
+                    child: JiemeiSkillSettings(c)))))));
     await t.pumpAndSettle();
     await captureDesktopUi(t, 'skills');
     expect(find.text('导出技能包（6）'), findsOneWidget);
@@ -98,7 +107,19 @@ void main() {
     });
     t.view.devicePixelRatio = 1;
     final store = _Config();
-    for (final width in [800, 968, 969, 1024, 1099, 1100, 1366, 1440, 1920]) {
+    for (final width in [
+      788,
+      789,
+      800,
+      968,
+      969,
+      1024,
+      1099,
+      1100,
+      1366,
+      1440,
+      1920
+    ]) {
       for (final height in [600, 768]) {
         for (final scale in [1.0, 1.25, 1.5]) {
           t.view.physicalSize = Size(width.toDouble(), height.toDouble());
@@ -116,27 +137,118 @@ void main() {
                               desktop: true, mcp: c, configStore: store))))));
           await t.pumpAndSettle();
           final panel = find.byKey(const ValueKey('jiemei-mcp'));
-          await t.ensureVisible(panel);
+          final model = find.byKey(const ValueKey('ai-model'));
+          final skills = find.byKey(const ValueKey('jiemei-skill-list'));
+          final top = t.getTopLeft(find.text('图片识别')).dy;
+          Future<void> open(String label) async {
+            await t.tap(find.text(label));
+            await t.pumpAndSettle();
+            expect(t.getTopLeft(find.text('图片识别')).dy, top);
+          }
+
+          await open('图片识别');
+          expect(panel, findsNothing);
+          final split = content >= (scale > 1.125 ? 860 : 680);
+          final leading = (content - 432).clamp(248, 320);
+          final expected =
+              (split ? content - leading - 16 : content).clamp(0, 640);
+          final form = t.getRect(model);
+          expect(form.width, expected);
+          await t.ensureVisible(find.text('立即保存'));
           await t.pumpAndSettle();
+          expect(find.text('立即保存').hitTestable(), findsOneWidget);
+          await open('MCP 连接');
+          expect(model, findsNothing);
+          expect(skills, findsNothing);
           final rect = t.getRect(panel);
-          expect(rect.width,
-              (content >= 860 ? content - 336 : content).clamp(0, 640));
-          expect(rect.left >= nav, true);
-          final skills = find.byKey(const ValueKey('jiemei-skills'));
-          await t.ensureVisible(skills);
+          expect(rect.width, expected);
+          expect(rect.left, form.left);
+          expect(rect.right, lessThanOrEqualTo(width - 16));
+          expect(find.text('全库只读'), findsOneWidget);
+          await t.ensureVisible(find.text('复制给 AI'));
           await t.pumpAndSettle();
-          final skillRect = t.getRect(skills);
-          expect(skillRect.width, rect.width);
-          expect(skillRect.left, rect.left);
-          expect(skillRect.right, lessThanOrEqualTo(width - 16));
-          debugPrint('SKILLS $width x $height @$scale: $skillRect');
-          expect(find.text('智能建单'), findsOneWidget);
-          expect(find.text('复制给 AI'), findsOneWidget);
+          expect(find.text('复制给 AI').hitTestable(), findsOneWidget);
+          await open('内置技能');
+          expect(panel, findsNothing);
+          final list = t.getRect(skills);
+          expect(list.width, split ? leading : expected);
+          expect(list.left, nav + 16);
+          if (split) {
+            final steps =
+                t.getRect(find.byKey(const ValueKey('jiemei-skills')));
+            expect(steps.left, rect.left);
+            expect(steps.width, expected);
+          }
+          await t.ensureVisible(find.text('智能建单'));
+          await t.pumpAndSettle();
+          expect(find.text('智能建单').hitTestable(), findsOneWidget);
+          expect(t.getTopLeft(find.text('图片识别')).dy, top);
           expect(t.takeException(), isNull);
-          debugPrint('MCP $width x $height @$scale: $rect');
+          debugPrint('AI $width x $height @$scale: $form / $rect / $list');
         }
       }
     }
+  });
+
+  testWidgets('固定标签保留草稿、收藏、明文保护和技能选择', (t) async {
+    final c = _Running();
+    addTearDown(() {
+      t.view.resetPhysicalSize();
+      t.view.resetDevicePixelRatio();
+      c.dispose();
+    });
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1024, 640);
+    await t.pumpWidget(captureUi(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: desktopCaptureTheme,
+        home: Scaffold(
+            body: AiConfigScreen(
+                desktop: true, mcp: c, configStore: _Config())))));
+    await t.pumpAndSettle();
+    Future<void> tap(String label) async {
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+
+    await captureDesktopUi(t, 'ai-model');
+    t.view.physicalSize = const Size(723, 600);
+    await t.pumpAndSettle();
+    await captureDesktopUi(t, 'ai-compact');
+    expect(find.text('立即保存').hitTestable(), findsOneWidget);
+    await tap('MCP 连接');
+    expect(find.text('复制 Codex 配置').hitTestable(), findsOneWidget);
+    await captureDesktopUi(t, 'ai-compact-connect');
+    await tap('图片识别');
+    t.view.physicalSize = const Size(1024, 640);
+    await t.pumpAndSettle();
+    await tap('收藏模型（4）');
+    await captureDesktopUi(t, 'ai-favorites');
+    await tap('Qwen/Qwen3.8-Flash-Next');
+    final model = find.byType(TextField).last;
+    expect(
+        t.widget<TextField>(model).controller!.text, 'Qwen/Qwen3.8-Flash-Next');
+    await t.tap(find.byTooltip('移出收藏').first);
+    await t.pumpAndSettle();
+    expect(
+        t.widget<TextField>(model).controller!.text, 'Qwen/Qwen3.8-Flash-Next');
+    await tap('收藏当前模型');
+    expect(find.text('收藏模型（4）'), findsOneWidget);
+    await t.enterText(model, 'model-next');
+    await t.tap(find.byTooltip('显示凭据'));
+    await t.pumpAndSettle();
+    await tap('MCP 连接');
+    await captureDesktopUi(t, 'ai-connect');
+    await tap('内置技能');
+    await tap('库存分析');
+    await captureDesktopUi(t, 'ai-skills');
+    await tap('图片识别');
+    expect(t.widget<TextField>(model).controller!.text, 'model-next');
+    expect(find.byTooltip('显示凭据'), findsOneWidget);
+    await tap('内置技能');
+    expect(find.text('库存分析 · 执行步骤'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('小窗口复核支持滚动、取消、确认和授权状态变化', (t) async {
